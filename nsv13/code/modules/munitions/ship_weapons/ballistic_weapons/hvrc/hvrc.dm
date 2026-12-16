@@ -34,10 +34,6 @@ scream at code
 #define HVRC_OVERMAP_MAX_RANGE 255 //Range can't get increases past this. For now. Although.......
 #define HVRC_MIN_POWER_MEDIUM_DAMAGE (10 MEGA) //10MW min charged to be a medium damtype projectile
 #define HVRC_MIN_POWER_HEAVY_DAMAGE (80 MEGA) //80MW min charged to be a heavy projectile
-// ==
-
-//x = (root(2) * root(y) / root(z)) -- x = wanted existance in ticks, y = pixel distance to pass, z = gravity acceleration. Thank you integrals.
-#define HVRC_PARTICLE_TIME_FUNCTION(y, z) (CEILING(((ROOT(1, 2) * ROOT(1, y)) / ROOT(1, z)),1)) //Ratvar ward me from this evil.
 
 // == Rail and Capacity Cap defines ==
 #define HVRC_BASE_MAX_CAPACITOR_CHARGERATE (1 MEGA) //1MW / second max chargerate
@@ -53,6 +49,9 @@ scream at code
 #define HVRC_PARTICLE_BUILDUP_DELAY 5 //Delay between each buildup increase
 #define HVRC_PARTICLE_WINDDOWN_SPEED 2 //How fast does particles per tick go down per cycle?
 #define HVRC_PARTICLE_WINDDOWN_DELAY 5 //Delay between each buildup decrease
+
+//x = (root(2) * root(y) / root(z)) -- x = wanted existance in ticks, y = pixel distance to pass, z = gravity acceleration. Thank you integrals.
+#define HVRC_PARTICLE_TIME_FUNCTION(y, z) (CEILING(((ROOT(1, 2) * ROOT(1, y)) / ROOT(1, z)),1)) //Ratvar ward me from this evil.
 
 // == HVRC status defines ==
 #define HVRC_BROKEN 0
