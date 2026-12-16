@@ -147,6 +147,8 @@
 	var/impact_effect_type //what type of impact effect to show when hitting something
 	var/log_override = FALSE //is this type spammed enough to not log? (KAs)
 	var/faction = null //NSV13 - bullets need factions for collision checks
+	///NSV13 - if this projectile is allowed to relay from overmap -> shipmap
+	var/projectile_relaying_allowed = TRUE
 	var/relay_projectile_type = null	//NSV13 - backend for some projectiles creating a different projectile than they are when relayed to a ship after hitting. I hate having this this far up in inheritance, but no overmap bullet subtype.
 	var/next_homing_process = 0 //Nsv13 - performance enhancements
 	var/homing_delay = 0.7 SECONDS //Nsv13 - performance enhancements. 1 second delay is noticeably slow
@@ -820,8 +822,14 @@
 
 /obj/item/projectile/proc/process_homing() //Nsv13 - Enhanced the performance of this entire proc.
 	if(QDELETED(homing_target)) //NSV13 - Changed proc to be less performance intensive
-		return FALSE
-	var/targetAngle = get_angle(src, homing_target)
+		if(homing_target) //Bla bla refclearing. Necessary evil. (Probably not worth the hassle of handling this via comsig, so this is here instead)
+			homing_target = null
+		return FALSE //Hi, Delta from the past here, future one. We don't just disable homing entirely here because some projectiles might be able to reassess targets.
+	var/targetAngle
+	if(z && SSmapping.level_trait(z, ZTRAIT_OVERMAP)) //This bit of performance cost should be worth making these track properly.
+		targetAngle = overmap_angle(src, homing_target)
+	else
+		targetAngle = get_angle(src, homing_target)
 	var/angle = closer_angle_difference(Angle, targetAngle)
 	next_homing_process = world.time + homing_delay
 	setAngle(Angle + CLAMP(angle, -homing_turn_speed, homing_turn_speed))

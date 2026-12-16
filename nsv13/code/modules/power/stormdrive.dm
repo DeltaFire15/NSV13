@@ -56,21 +56,22 @@ Control Rods
 #define LOW_IPM 0.5
 #define MEDIOCRE_IPM 0.85
 #define HIGH_IPM 1.25
-#define VERY_HIGH_IPM 1.85
+#define VERY_HIGH_IPM 2.5
 
 #define LOW_COOLING 0.75
 #define HIGH_COOLING 2.025
 #define VERY_HIGH_COOLING 4
 
 #define LOW_RADIATION 0.75
-#define NORMAL_RADIATION 1
-#define HIGH_RADIATION 3
+#define HIGH_RADIATION 5
+#define VERY_HIGH_RADIATION 10
 
 #define LOW_REINFORCEMENT 0.75
 #define HIGH_REINFORCEMENT 1.25
 #define VERY_HIGH_REINFORCEMENT 1.5
 
 #define HIGH_DEG_PROTECTION 0.75
+#define VERY_HIGH_DEG_PROTECTION 0.5
 
 //Reactor variables
 
@@ -151,6 +152,23 @@ Control Rods
 	var/reactor_end_times = FALSE //This is the end times for this reactor, we know this because the third error has been made
 	var/repairing = FALSE //Flag for SD repairs to stop duplicate actions
 
+	//Gas Variables Here
+	var/gas_modifier = 5 //Initially % modifier
+	var/constricted_plasma_modifier = 1
+	var/plasma_modifier = 1
+	var/tritium_modifier = 1
+	var/o2_modifier = 1
+	var/n2_modifier = 1
+	var/co2_modifier = 1
+	var/h2o_modifier = 1
+	var/nob_modifier = 1
+	var/n2o_modifier = 1
+	var/no2_modifier = 1
+	var/bz_modifier = 1
+	var/stim_modifier = 1
+	var/pluoxium_modifier = 1
+	var/nucleium_modifier = 1
+
 ///////// REACTOR SUBTYPES ////////
 
 /obj/machinery/atmospherics/components/binary/stormdrive_reactor/syndicate
@@ -209,7 +227,7 @@ Control Rods
 						to_chat(user, "<span class='notice'>You begin mounting the [I.name] to the reactor control coupling...</span>")
 						to_chat(user, "<span class='danger'>A blue glow envelopes your hands!</span>")
 						control_rod_installation = TRUE
-						empulse(3, 5)
+						empulse(src, 3, 5)
 						user.radiation += 250 * radiation_modifier
 						radiation_pulse(src, 1000 * radiation_modifier, 5)
 						playsound(src, 'sound/items/welder.ogg', 100, TRUE) //temp - find a better sound
@@ -221,7 +239,7 @@ Control Rods
 						control_rods += I
 						I.forceMove(src)
 						update_icon()
-						empulse(3, 5)
+						empulse(src, 3, 5)
 						user.radiation += 250 * radiation_modifier
 						radiation_pulse(src, 1000 * radiation_modifier, 5)
 						playsound(src, 'sound/items/welder.ogg', 100, TRUE) //temp - find a better sound
@@ -255,7 +273,7 @@ Control Rods
 		var/obj/item/stack/sheet/duranium/D = I
 		if(state == REACTOR_STATE_REPAIR)
 			if(D.get_amount() < 25)
-				to_chat(user, "<span class='notice'>You need at least twenty five pieces of durnaium to reline the reactor pit!</span>")
+				to_chat(user, "<span class='notice'>You need at least twenty five pieces of duranium to reline the reactor pit!</span>")
 				return
 			to_chat(user, "<span class='notice'>You start relining the reactor pit with duranium...</span>")
 			repairing = TRUE
@@ -373,11 +391,12 @@ Control Rods
 						handle_control_rod_efficiency()
 						handle_control_rod_integrity()
 				if(REACTOR_STATE_RUNNING)
-					if(alert("[src] is not in maintenance mode! Manually inserting a control rod into an active nuclear reaction would probably be fatal.",name,"Continue","Reconsider") != "Continue" && Adjacent(usr))
+					if(alert("[src] is not in maintenance mode! Manually removing a control rod from an active nuclear reaction would probably be fatal.",name,"Continue","Reconsider") != "Continue" || !Adjacent(usr))
+						return
+					else
 						if(control_rods.len <= 0)
 							to_chat(usr, "<span class='notice'> [src] has no control rods mounted.</span>")
 							return
-					else
 						var/prot = 0
 						var/mob/living/carbon/human/H = usr
 						if(H.gloves)
@@ -391,7 +410,7 @@ Control Rods
 							var/obj/item/bodypart/affecting = H.get_bodypart("[(usr.active_hand_index % 2 == 0) ? "r" : "l" ]_arm")
 							if(affecting && affecting.receive_damage( 0, 20 )) // partially damage the hand
 								H.update_damage_overlays()
-							empulse(3, 5)
+							empulse(src, 3, 5)
 							H.radiation += (heat/2) * radiation_modifier
 							radiation_pulse(src, (heat * 2) * radiation_modifier, 5)
 							playsound(src, 'sound/items/welder.ogg', 100, TRUE) //temp - find a better sound
@@ -406,7 +425,7 @@ Control Rods
 							control_rod_installation = FALSE
 							if(affecting && affecting.receive_damage( 0, 20 )) //damage it even more
 								H.update_damage_overlays()
-							empulse(3, 5)
+							empulse(src, 3, 5)
 							H.radiation += (heat/2) * radiation_modifier
 							radiation_pulse(src, (heat * 2) * radiation_modifier, 5)
 							playsound(src, 'sound/items/welder.ogg', 100, TRUE) //temp - find a better sound
@@ -485,6 +504,7 @@ Control Rods
 	gas_records["stim"] = list()
 	gas_records["pluoxium"] = list()
 	gas_records["nucleium"] = list()
+	handle_gas_modifiers()
 
 /////// REACTOR START PROCS ////////
 
@@ -544,6 +564,22 @@ Control Rods
 	var/datum/gas_mixture/air1 = airs[1]
 	air1.adjust_moles(juice.id, quantity)
 
+/obj/machinery/atmospherics/components/binary/stormdrive_reactor/proc/handle_gas_modifiers() //Sets up the minor differences in each instance of Stormdrive
+	constricted_plasma_modifier = (rand((100 - gas_modifier), (100 + gas_modifier))) / 100
+	plasma_modifier = (rand((100 - gas_modifier), (100 + gas_modifier))) / 100
+	tritium_modifier = (rand((100 - gas_modifier), (100 + gas_modifier))) / 100
+	o2_modifier = (rand((100 - gas_modifier), (100 + gas_modifier))) / 100
+	n2_modifier = (rand((100 - gas_modifier), (100 + gas_modifier))) / 100
+	co2_modifier = (rand((100 - gas_modifier), (100 + gas_modifier))) / 100
+	h2o_modifier = (rand((100 - gas_modifier), (100 + gas_modifier))) / 100
+	nob_modifier = (rand((100 - gas_modifier), (100 + gas_modifier))) / 100
+	n2o_modifier = (rand((100 - gas_modifier), (100 + gas_modifier))) / 100
+	no2_modifier = (rand((100 - gas_modifier), (100 + gas_modifier))) / 100
+	bz_modifier = (rand((100 - gas_modifier), (100 + gas_modifier))) / 100
+	stim_modifier = (rand((100 - gas_modifier), (100 + gas_modifier))) / 100
+	pluoxium_modifier = (rand((100 - gas_modifier), (100 + gas_modifier))) / 100
+	nucleium_modifier = (rand((100 - gas_modifier), (100 + gas_modifier))) / 100
+
 /////// REACTOR PROCESSING ////////
 
 /obj/machinery/atmospherics/components/binary/stormdrive_reactor/process()
@@ -586,54 +622,57 @@ Control Rods
 	var/datum/gas_mixture/air1 = airs[1]
 	var/nucleium_power_reduction = 0
 
-	var/fuel_check = ((air1.get_moles(GAS_PLASMA) + air1.get_moles(GAS_CONSTRICTED_PLASMA) + air1.get_moles(GAS_TRITIUM)) / air1.total_moles()) * 100
+	var/fuel_check = air1.total_moles() <= 0 ? 0 : ((air1.get_moles(GAS_PLASMA) + air1.get_moles(GAS_CONSTRICTED_PLASMA) + air1.get_moles(GAS_TRITIUM)) / air1.total_moles()) * 100
 	if(air1.total_moles() >= reaction_rate && fuel_check >= 12.5) //1:8 ratio
 		var/datum/gas_mixture/reaction_chamber_gases = air1.remove(reaction_rate)
 
 		//calculate the actual fuel mix
-		var/chamber_ror_total = reaction_chamber_gases.get_moles(GAS_PLASMA) * LOW_ROR + \
-								reaction_chamber_gases.get_moles(GAS_CONSTRICTED_PLASMA) * NORMAL_ROR + \
-								reaction_chamber_gases.get_moles(GAS_TRITIUM) * HIGH_ROR + \
-								reaction_chamber_gases.get_moles(GAS_N2) * HINDER_ROR + \
-								reaction_chamber_gases.get_moles(GAS_H2O) * HINDER_ROR + \
-								reaction_chamber_gases.get_moles(GAS_HYPERNOB) * REALLY_HINDER_ROR
+		var/chamber_ror_total = reaction_chamber_gases.get_moles(GAS_PLASMA) * (LOW_ROR * plasma_modifier) + \
+								reaction_chamber_gases.get_moles(GAS_CONSTRICTED_PLASMA) * (NORMAL_ROR * constricted_plasma_modifier) + \
+								reaction_chamber_gases.get_moles(GAS_TRITIUM) * (HIGH_ROR * tritium_modifier) + \
+								reaction_chamber_gases.get_moles(GAS_N2) * (HINDER_ROR * n2_modifier) + \
+								reaction_chamber_gases.get_moles(GAS_H2O) * (HINDER_ROR * h2o_modifier) + \
+								reaction_chamber_gases.get_moles(GAS_HYPERNOB) * (REALLY_HINDER_ROR * nob_modifier)
 		reaction_rate_modifier = chamber_ror_total / reaction_rate
 
 		//checking for gas modifiers
-		var/chamber_ipm_total = reaction_rate + reaction_chamber_gases.get_moles(GAS_TRITIUM) * HIGH_IPM + \
-												reaction_chamber_gases.get_moles(GAS_O2) * HIGH_IPM + \
-												reaction_chamber_gases.get_moles(GAS_PLUOXIUM) * HIGH_IPM + \
-												reaction_chamber_gases.get_moles(GAS_STIMULUM) * VERY_HIGH_IPM - \
-												reaction_chamber_gases.get_moles(GAS_PLASMA) * MEDIOCRE_IPM - \
-												reaction_chamber_gases.get_moles(GAS_CO2) * LOW_IPM - \
-												reaction_chamber_gases.get_moles(GAS_HYPERNOB) * LOW_IPM
+		var/chamber_ipm_total = reaction_rate + reaction_chamber_gases.get_moles(GAS_TRITIUM) * (HIGH_IPM * tritium_modifier) + \
+												reaction_chamber_gases.get_moles(GAS_O2) * (HIGH_IPM * o2_modifier) + \
+												reaction_chamber_gases.get_moles(GAS_PLUOXIUM) * (HIGH_IPM * pluoxium_modifier) + \
+												reaction_chamber_gases.get_moles(GAS_STIMULUM) * (VERY_HIGH_IPM * stim_modifier) - \
+												reaction_chamber_gases.get_moles(GAS_PLASMA) * (MEDIOCRE_IPM * plasma_modifier) - \
+												reaction_chamber_gases.get_moles(GAS_CO2) * (LOW_IPM * co2_modifier) - \
+												reaction_chamber_gases.get_moles(GAS_HYPERNOB) * (LOW_IPM * nob_modifier)
 		input_power_modifier = chamber_ipm_total / reaction_rate
 
-		var/chamber_cooling_total = reaction_rate + reaction_chamber_gases.get_moles(GAS_HYPERNOB) * VERY_HIGH_COOLING + \
-													reaction_chamber_gases.get_moles(GAS_N2) * HIGH_COOLING + \
-													reaction_chamber_gases.get_moles(GAS_CO2) * HIGH_COOLING - \
-													reaction_chamber_gases.get_moles(GAS_TRITIUM) * LOW_COOLING - \
-													reaction_chamber_gases.get_moles(GAS_NUCLEIUM) * LOW_COOLING - \
-													reaction_chamber_gases.get_moles(GAS_STIMULUM) * LOW_COOLING
+		var/chamber_cooling_total = reaction_rate + reaction_chamber_gases.get_moles(GAS_HYPERNOB) * (VERY_HIGH_COOLING * nob_modifier) + \
+													reaction_chamber_gases.get_moles(GAS_NITRYL) * (HIGH_COOLING * no2_modifier) + \
+													reaction_chamber_gases.get_moles(GAS_N2) * (HIGH_COOLING * n2_modifier) + \
+													reaction_chamber_gases.get_moles(GAS_CO2) * (HIGH_COOLING * co2_modifier) - \
+													reaction_chamber_gases.get_moles(GAS_TRITIUM) * (LOW_COOLING * tritium_modifier) - \
+													reaction_chamber_gases.get_moles(GAS_NUCLEIUM) * (LOW_COOLING * nucleium_modifier) - \
+													reaction_chamber_gases.get_moles(GAS_STIMULUM) * (LOW_COOLING * stim_modifier)
 		cooling_power_modifier = chamber_cooling_total / reaction_rate
 
-		var/chamber_radiation_total = reaction_rate + reaction_chamber_gases.get_moles(GAS_TRITIUM) * HIGH_RADIATION + \
-													reaction_chamber_gases.get_moles(GAS_NUCLEIUM) * HIGH_RADIATION - \
-													reaction_chamber_gases.get_moles(GAS_BZ) * LOW_RADIATION
+		var/chamber_radiation_total = reaction_rate + reaction_chamber_gases.get_moles(GAS_TRITIUM) * (VERY_HIGH_RADIATION * tritium_modifier) + \
+													reaction_chamber_gases.get_moles(GAS_PLASMA) * (HIGH_RADIATION * plasma_modifier) + \
+													reaction_chamber_gases.get_moles(GAS_NUCLEIUM) * (HIGH_RADIATION * nucleium_modifier) + \
+													reaction_chamber_gases.get_moles(GAS_BZ) * (HIGH_RADIATION * bz_modifier) - \
+													reaction_chamber_gases.get_moles(GAS_STIMULUM) * (LOW_RADIATION * stim_modifier) - \
+													reaction_chamber_gases.get_moles(GAS_NITRYL) * (LOW_RADIATION * no2_modifier)
 		radiation_modifier = chamber_radiation_total / reaction_rate
 
-		var/chamber_reinforcement_total = reaction_rate + reaction_chamber_gases.get_moles(GAS_PLUOXIUM) * VERY_HIGH_REINFORCEMENT + \
-														reaction_chamber_gases.get_moles(GAS_TRITIUM) * HIGH_REINFORCEMENT + \
-														reaction_chamber_gases.get_moles(GAS_NITROUS) * HIGH_REINFORCEMENT - \
-														reaction_chamber_gases.get_moles(GAS_NUCLEIUM) * LOW_REINFORCEMENT - \
-														reaction_chamber_gases.get_moles(GAS_STIMULUM) * LOW_REINFORCEMENT - \
-														reaction_chamber_gases.get_moles(GAS_BZ) * LOW_REINFORCEMENT
+		var/chamber_reinforcement_total = reaction_rate + reaction_chamber_gases.get_moles(GAS_PLUOXIUM) * (VERY_HIGH_REINFORCEMENT * pluoxium_modifier) + \
+														reaction_chamber_gases.get_moles(GAS_TRITIUM) * (HIGH_REINFORCEMENT * tritium_modifier) + \
+														reaction_chamber_gases.get_moles(GAS_NITROUS) * (HIGH_REINFORCEMENT * no2_modifier) - \
+														reaction_chamber_gases.get_moles(GAS_NUCLEIUM) * (LOW_REINFORCEMENT * nucleium_modifier) - \
+														reaction_chamber_gases.get_moles(GAS_STIMULUM) * (LOW_REINFORCEMENT * stim_modifier) - \
+														reaction_chamber_gases.get_moles(GAS_BZ) * (LOW_REINFORCEMENT * bz_modifier)
 		reactor_temperature_modifier = chamber_reinforcement_total / reaction_rate
 
-		var/chamber_degradation_total = reaction_rate + reaction_chamber_gases.get_moles(GAS_PLASMA) * HIGH_DEG_PROTECTION + \
-														reaction_chamber_gases.get_moles(GAS_NITROUS) * HIGH_DEG_PROTECTION + \
-														reaction_chamber_gases.get_moles(GAS_HYPERNOB) * HIGH_DEG_PROTECTION + \
-														reaction_chamber_gases.get_moles(GAS_PLUOXIUM) * HIGH_DEG_PROTECTION
+		var/chamber_degradation_total = reaction_rate + reaction_chamber_gases.get_moles(GAS_NITROUS) * (HIGH_DEG_PROTECTION * no2_modifier) + \
+														reaction_chamber_gases.get_moles(GAS_HYPERNOB) * (VERY_HIGH_DEG_PROTECTION * nob_modifier) + \
+														reaction_chamber_gases.get_moles(GAS_PLUOXIUM) * (HIGH_DEG_PROTECTION * pluoxium_modifier)
 		control_rod_degradation_modifier = chamber_degradation_total / reaction_rate
 
 		nucleium_power_reduction = reaction_chamber_gases.get_moles(GAS_NUCLEIUM) * 1000 //nucleium
@@ -717,10 +756,13 @@ Control Rods
 		return FALSE
 
 /obj/machinery/atmospherics/components/binary/stormdrive_reactor/proc/handle_control_rod_efficiency()
-	var/control_rod_effectiveness_total = 0
-	for(var/obj/item/control_rod/cr in contents)
-		control_rod_effectiveness_total += cr.rod_effectiveness
-	control_rod_modifier = control_rod_effectiveness_total / control_rods.len
+	if(control_rods.len > 0)
+		var/control_rod_effectiveness_total = 0
+		for(var/obj/item/control_rod/cr in contents)
+			control_rod_effectiveness_total += cr.rod_effectiveness
+		control_rod_modifier = control_rod_effectiveness_total / control_rods.len
+	else
+		control_rod_modifier = 1
 
 /obj/machinery/atmospherics/components/binary/stormdrive_reactor/proc/handle_control_rod_integrity()
 	if(control_rods.len > 0)
@@ -776,6 +818,12 @@ Control Rods
 		gas_records_next_interval = world.time + gas_records_interval
 
 		var/datum/gas_mixture/air1 = airs[1]
+		if (air1.total_moles() <= 0)
+			// Division by zero is bad
+			for (var/list/record_list in gas_records)
+				record_list += 0
+				record_list.Cut(1, 2)
+			return
 
 		var/list/constricted_plasma = gas_records["constricted_plasma"]
 		constricted_plasma += (air1.get_moles(GAS_CONSTRICTED_PLASMA) / air1.total_moles()) * 100
@@ -962,6 +1010,11 @@ Control Rods
 		return
 	if(can_alert || override) //We have an override to ignore continuous alerts like control rod reports in favour of screaming that the reactor is about to go nuclear.
 		can_alert = FALSE
+		if(!radio) // Why does this keep happening?
+			radio = new(src)
+			radio.keyslot = new radio_key
+			radio.listening = 0
+			radio.recalculateChannels()
 		radio.talk_into(src, message, engineering_channel)
 		addtimer(VARSET_CALLBACK(src, can_alert, TRUE), alert_cooldown)
 
@@ -1056,14 +1109,14 @@ Control Rods
 	if(state == REACTOR_STATE_MELTDOWN)
 		icon_state = "broken"
 		return
-	if(state == REACTOR_STATE_REPAIR) //TEMP
-		icon_state = "broken"
+	if(state == REACTOR_STATE_REPAIR)
+		icon_state = "repair-1"
 		return
-	if(state == REACTOR_STATE_REINFORCE) //TEMP
-		icon_state = "broken"
+	if(state == REACTOR_STATE_REINFORCE)
+		icon_state = "reinforce-2"
 		return
-	if(state == REACTOR_STATE_REINFORCE) //TEMP
-		icon_state = "broken"
+	if(state == REACTOR_STATE_REFIT)
+		icon_state = "refit-3"
 		return
 	cut_overlays()
 	if(can_cool()) //If control rods aren't destroyed.
@@ -1358,48 +1411,48 @@ Control Rods
 
 /obj/machinery/computer/ship/reactor_control_computer/ui_data(mob/user)
 	var/list/data = list()
-	data["heat"] = reactor.heat
-	data["rod_integrity"] = reactor.control_rod_integrity
-	data["control_rod_percent"] = reactor.control_rod_percent
-	data["pipe_open"] = reactor.dumping_fuel
-	data["last_power_produced"] = reactor.last_power_produced
-	data["theoretical_maximum_power"] = reactor.theoretical_maximum_power
-	data["reaction_rate"] = reactor.reaction_rate
-	data["reactor_hot"] = reactor.reactor_temperature_hot
-	data["reactor_critical"] = reactor.reactor_temperature_critical
-	data["reactor_meltdown"] = reactor.reactor_temperature_meltdown
-	if(reactor.state == REACTOR_STATE_MAINTENANCE)
+	data["heat"] = reactor ? reactor.heat : 0
+	data["rod_integrity"] = reactor ? reactor.control_rod_integrity : 0
+	data["control_rod_percent"] = reactor ? reactor.control_rod_percent : 0
+	data["pipe_open"] = reactor ? reactor.dumping_fuel : 0
+	data["last_power_produced"] = reactor ? reactor.last_power_produced : 0
+	data["theoretical_maximum_power"] = reactor ? reactor.theoretical_maximum_power : 0
+	data["reaction_rate"] = reactor ? reactor.reaction_rate : 0
+	data["reactor_hot"] = reactor ? reactor.reactor_temperature_hot : 0
+	data["reactor_critical"] = reactor ? reactor.reactor_temperature_critical : 0
+	data["reactor_meltdown"] = reactor ? reactor.reactor_temperature_meltdown : 0
+	if(reactor?.state == REACTOR_STATE_MAINTENANCE)
 		data["reactor_maintenance"] = TRUE
 	else
 		data["reactor_maintenance"] = FALSE
 
-	var/datum/gas_mixture/air1 = reactor.airs[1]
+	var/datum/gas_mixture/air1 = reactor ? reactor.airs[1] : 0
 
-	data["fuel_mix"] = air1.get_moles(GAS_PLASMA) + air1.get_moles(GAS_CONSTRICTED_PLASMA) + air1.get_moles(GAS_TRITIUM)
-	if(reactor.state == REACTOR_STATE_RUNNING)
-		data["mole_threshold_very_high"] = (reactor.reaction_rate * 18) + 20
-		data["mole_threshold_high"] = (reactor.reaction_rate * 12) + 20
+	data["fuel_mix"] = air1 ? air1.get_moles(GAS_PLASMA) + air1.get_moles(GAS_CONSTRICTED_PLASMA) + air1.get_moles(GAS_TRITIUM) : 0
+	if(reactor?.state == REACTOR_STATE_RUNNING)
+		data["mole_threshold_very_high"] = reactor ? (reactor.reaction_rate * 18) + 20 : 0
+		data["mole_threshold_high"] = reactor ? (reactor.reaction_rate * 12) + 20 : 0
 	else
 		data["mole_threshold_very_high"] = 120 //Just need to avoid that inital orange
 		data["mole_threshold_high"] = 80
 
-	data["o2"] = air1.get_moles(GAS_O2)
-	data["n2"] = air1.get_moles(GAS_N2)
-	data["co2"] = air1.get_moles(GAS_CO2)
-	data["plasma"] = air1.get_moles(GAS_PLASMA)
-	data["water_vapour"] = air1.get_moles(GAS_H2O)
-	data["nob"] = air1.get_moles(GAS_HYPERNOB)
-	data["n2o"] = air1.get_moles(GAS_NITROUS)
-	data["no2"] = air1.get_moles(GAS_NITRYL)
-	data["tritium"] = air1.get_moles(GAS_TRITIUM)
-	data["bz"] = air1.get_moles(GAS_BZ)
-	data["stim"] = air1.get_moles(GAS_STIMULUM)
-	data["pluoxium"] = air1.get_moles(GAS_PLUOXIUM)
-	data["constricted_plasma"] = air1.get_moles(GAS_CONSTRICTED_PLASMA)
-	data["nucleium"] = air1.get_moles(GAS_NUCLEIUM)
-	data["total_moles"] = air1.total_moles()
+	data["o2"] = air1 ? air1.get_moles(GAS_O2) : 0
+	data["n2"] = air1 ? air1.get_moles(GAS_N2) : 0
+	data["co2"] = air1 ? air1.get_moles(GAS_CO2) : 0
+	data["plasma"] = air1 ? air1.get_moles(GAS_PLASMA) : 0
+	data["water_vapour"] = air1 ? air1.get_moles(GAS_H2O) : 0
+	data["nob"] = air1 ? air1.get_moles(GAS_HYPERNOB) : 0
+	data["n2o"] = air1 ? air1.get_moles(GAS_NITROUS) : 0
+	data["no2"] = air1 ? air1.get_moles(GAS_NITRYL) : 0
+	data["tritium"] = air1 ? air1.get_moles(GAS_TRITIUM) : 0
+	data["bz"] = air1 ? air1.get_moles(GAS_BZ) : 0
+	data["stim"] = air1 ? air1.get_moles(GAS_STIMULUM) : 0
+	data["pluoxium"] = air1 ? air1.get_moles(GAS_PLUOXIUM) : 0
+	data["constricted_plasma"] = air1 ? air1.get_moles(GAS_CONSTRICTED_PLASMA) : 0
+	data["nucleium"] = air1 ? air1.get_moles(GAS_NUCLEIUM) : 0
+	data["total_moles"] = air1 ? air1.total_moles() : 0
 
-	data["gas_records"] = reactor.gas_records
+	data["gas_records"] = reactor ? reactor.gas_records : list()
 
 	return data
 
@@ -1645,7 +1698,7 @@ Control Rods
 				var/atom/target = get_edge_target_turf(M, get_dir(src, get_step_away(M, src)))
 				M.throw_at(target, 4, 2)
 				continue
-			if(isobj(AM) && !AM.anchored)
+			if(!QDELETED(AM) && isobj(AM) && !AM.anchored)
 				var/atom/target = get_edge_target_turf(AM, get_dir(src, get_step_away(AM, src)))
 				AM.throw_at(target, 4, 2)
 
@@ -1671,7 +1724,7 @@ Control Rods
 /obj/effect/anomaly/stormdrive/squall/proc/equalise(mob/living/A)
 	var/list/throwlist = orange(6, A)
 	for(var/obj/O in throwlist)
-		if(!O.anchored)
+		if(!QDELETED(O) && !O.anchored)
 			O.throw_at(A, 6, 3)
 	for(var/mob/living/M in throwlist)
 		if(!M.mob_negates_gravity())
@@ -1696,6 +1749,8 @@ Control Rods
 
 /obj/effect/anomaly/stormdrive/squall/detonate()
 	for(var/atom/movable/AM in orange(6, src))
+		if(!QDELETED(AM))
+			continue
 		if(isliving(AM))
 			var/mob/living/M = AM
 			M.Paralyze(40)
@@ -1725,9 +1780,9 @@ Control Rods
 
 /obj/item/stormdrive_core
 	name = "\improper Class IV Nuclear Storm Drive Reactor Core"
-	desc = "This crate contains a live reactor core for a class IV nuclear storm drive."
-	icon = 'icons/obj/crates.dmi'
-	icon_state = "crate"
+	desc = "A live reactor core for a class IV nuclear storm drive, packaged and ready for transport by heavy-duty lifting equipment."
+	icon = 'nsv13/icons/obj/control_rod.dmi'
+	icon_state = "stormdrive_core"
 	w_class = WEIGHT_CLASS_GIGANTIC
 
 /obj/item/stormdrive_core/Initialize(mapload)
@@ -1845,10 +1900,12 @@ Control Rods
 #undef VERY_HIGH_COOLING
 #undef LOW_RADIATION
 #undef HIGH_RADIATION
+#undef VERY_HIGH_RADIATION
 #undef LOW_REINFORCEMENT
 #undef HIGH_REINFORCEMENT
 #undef VERY_HIGH_REINFORCEMENT
 #undef HIGH_DEG_PROTECTION
+#undef VERY_HIGH_DEG_PROTECTION
 
 #undef REACTOR_STATE_MAINTENANCE
 #undef REACTOR_STATE_IDLE

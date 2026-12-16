@@ -71,9 +71,14 @@
 	build_path = /obj/machinery/computer/ams
 	resistance_flags = INDESTRUCTIBLE | LAVA_PROOF | FIRE_PROOF | UNACIDABLE | ACID_PROOF | FREEZE_PROOF
 
+/obj/item/circuitboard/computer/ams/Initialize(mapload)
+	. = ..()
+	GLOB.critical_muni_items += src
+
 /obj/item/circuitboard/computer/ams/Destroy(force=FALSE)
 	if(!force)
 		return QDEL_HINT_LETMELIVE
+	GLOB.critical_muni_items -= src
 	return ..()
 
 /obj/item/circuitboard/computer/anti_air
@@ -81,9 +86,14 @@
 	build_path = /obj/machinery/computer/anti_air
 	resistance_flags = INDESTRUCTIBLE | LAVA_PROOF | FIRE_PROOF | UNACIDABLE | ACID_PROOF | FREEZE_PROOF
 
+/obj/item/circuitboard/computer/anti_air/Initialize(mapload)
+	. = ..()
+	GLOB.critical_muni_items += src
+
 /obj/item/circuitboard/computer/anti_air/Destroy(force=FALSE)
 	if(!force)
 		return QDEL_HINT_LETMELIVE
+	GLOB.critical_muni_items -= src
 	return ..()
 
 /obj/item/circuitboard/computer/ship/fighter_controller
@@ -108,9 +118,14 @@
 	build_path = /obj/machinery/ship_weapon/anti_air
 	resistance_flags = INDESTRUCTIBLE | LAVA_PROOF | FIRE_PROOF | UNACIDABLE | ACID_PROOF | FREEZE_PROOF
 
+/obj/item/circuitboard/machine/anti_air/Initialize(mapload)
+	. = ..()
+	GLOB.critical_muni_items += src
+
 /obj/item/circuitboard/machine/anti_air/Destroy(force=FALSE)
 	if(!force)
 		return QDEL_HINT_LETMELIVE
+	GLOB.critical_muni_items -= src
 	return ..()
 
 /obj/item/circuitboard/machine/anti_air/heavy
@@ -150,9 +165,14 @@
 			build_path = PATH_FLAK
 */
 
+/obj/item/circuitboard/machine/pdc_mount/Initialize(mapload)
+	. = ..()
+	GLOB.critical_muni_items += src
+
 /obj/item/circuitboard/machine/pdc_mount/Destroy(force=FALSE)
 	if(!force)
 		return QDEL_HINT_LETMELIVE
+	GLOB.critical_muni_items -= src
 	return ..()
 
 /* Flak isn't used right now
@@ -191,9 +211,14 @@
 /obj/item/circuitboard/machine/deck_turret/apply_default_parts()
 	//dont
 
+/obj/item/circuitboard/machine/deck_turret/Initialize(mapload)
+	. = ..()
+	GLOB.critical_muni_items += src
+
 /obj/item/circuitboard/machine/deck_turret/Destroy(force=FALSE)
 	if(!force)
 		return QDEL_HINT_LETMELIVE
+	GLOB.critical_muni_items -= src
 	return ..()
 
 /obj/item/circuitboard/computer/deckgun
@@ -202,12 +227,14 @@
 	resistance_flags = INDESTRUCTIBLE | LAVA_PROOF | FIRE_PROOF | UNACIDABLE | ACID_PROOF | FREEZE_PROOF
 
 /obj/item/circuitboard/machine/deck_gun
+	needs_anchored = FALSE
+
+/obj/item/circuitboard/machine/deck_gun/core
 	name = "deck gun core (Machine Board)"
 	req_components = list(
 		/obj/item/stack/sheet/mineral/titanium = 10,
 		/obj/item/stack/cable_coil = 5)
-	build_path = /obj/machinery/deck_turret
-	needs_anchored = FALSE
+	build_path = /obj/machinery/deck_turret/core
 	resistance_flags = INDESTRUCTIBLE | LAVA_PROOF | FIRE_PROOF | UNACIDABLE | ACID_PROOF | FREEZE_PROOF
 
 /obj/item/circuitboard/machine/deck_gun/powder
@@ -297,9 +324,14 @@
 		/obj/item/stack/cable_coil = 10)
 	resistance_flags = INDESTRUCTIBLE | LAVA_PROOF | FIRE_PROOF | UNACIDABLE | ACID_PROOF | FREEZE_PROOF
 
+/obj/item/circuitboard/machine/vls/Initialize(mapload)
+	. = ..()
+	GLOB.critical_muni_items += src
+
 /obj/item/circuitboard/machine/vls/Destroy(force=FALSE)
 	if(!force)
 		return QDEL_HINT_LETMELIVE
+	GLOB.critical_muni_items -= src
 	return ..()
 
 //Gauss guns
@@ -309,9 +341,14 @@
 	req_components = list()
 	resistance_flags = INDESTRUCTIBLE | LAVA_PROOF | FIRE_PROOF | UNACIDABLE | ACID_PROOF | FREEZE_PROOF
 
+/obj/item/circuitboard/machine/gauss_turret/Initialize(mapload)
+	. = ..()
+	GLOB.critical_muni_items += src
+
 /obj/item/circuitboard/machine/gauss_turret/Destroy(force=FALSE)
 	if(!force)
 		return QDEL_HINT_LETMELIVE
+	GLOB.critical_muni_items -= src
 	return ..()
 
 /obj/item/circuitboard/computer/iff
@@ -351,6 +388,17 @@
 	req_components = list(
 		/obj/item/stock_parts/capacitor = 1,
 		/obj/item/stock_parts/manipulator = 1)
+	resistance_flags = INDESTRUCTIBLE | LAVA_PROOF | FIRE_PROOF | UNACIDABLE | ACID_PROOF | FREEZE_PROOF
+
+/obj/item/circuitboard/machine/plasma_loader/Initialize(mapload)
+	. = ..()
+	GLOB.critical_muni_items += src
+
+/obj/item/circuitboard/machine/plasma_loader/Destroy(forced=FALSE)
+	if(!forced)
+		return QDEL_HINT_LETMELIVE
+	GLOB.critical_muni_items -= src
+	return ..()
 
 /obj/item/circuitboard/machine/plasma_loader/multitool_act(mob/living/user, obj/item/multitool/I)
 	. = ..()
@@ -378,15 +426,30 @@
 	resistance_flags = INDESTRUCTIBLE | LAVA_PROOF | FIRE_PROOF | UNACIDABLE | ACID_PROOF | FREEZE_PROOF
 	build_path = /obj/machinery/ship_weapon/plasma_caster
 
+/obj/item/circuitboard/machine/plasma_caster/Initialize(mapload)
+	. = ..()
+	GLOB.critical_muni_items += src
+
+/obj/item/circuitboard/machine/plasma_caster/Destroy(forced=FALSE)
+	if(!forced)
+		return QDEL_HINT_LETMELIVE
+	GLOB.critical_muni_items -= src
+	return ..()
+
 // Laser PD console
 /obj/item/circuitboard/computer/laser_pd
 	name = "point defense laser console (Machine Board)"
 	build_path = /obj/machinery/computer/laser_pd
 	resistance_flags = INDESTRUCTIBLE | LAVA_PROOF | FIRE_PROOF | UNACIDABLE | ACID_PROOF | FREEZE_PROOF
 
+/obj/item/circuitboard/computer/laser_pd/Initialize(mapload)
+	. = ..()
+	GLOB.critical_muni_items += src
+
 /obj/item/circuitboard/computer/laser_pd/Destroy(force=FALSE)
 	if(!force)
 		return QDEL_HINT_LETMELIVE
+	GLOB.critical_muni_items -= src
 	return ..()
 
 // Laser PD

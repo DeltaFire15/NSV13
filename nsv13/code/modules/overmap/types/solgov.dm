@@ -1,6 +1,20 @@
 
 //Solgov ships go here
 //These need to not be children of nanotrasen come starmap 2
+/obj/structure/overmap/nanotrasen/solgov/vnc
+	name = "Von Neumann class patrol frigate"
+	desc = "A long-range SolGov patrol boat, usually used for clearing asteroid fields."
+	icon = 'nsv13/icons/overmap/new/solgov/frigate.dmi'
+	icon_state = "frigate"
+	mass = MASS_MEDIUM_SMALL
+	sprite_size = 64
+	damage_states = TRUE
+	bound_width = 96
+	bound_height = 96
+	obj_integrity = 250
+	max_integrity = 250
+	armor = list("overmap_light" = 90, "overmap_medium" = 20, "overmap_heavy" = 5)
+
 
 /obj/structure/overmap/nanotrasen/solgov
 	name = "yangtzee-kiang class light cruiser"
@@ -14,7 +28,6 @@
 	bound_height = 96
 	obj_integrity = 500
 	max_integrity = 500
-	integrity_failure = 500
 	armor = list("overmap_light" = 90, "overmap_medium" = 50, "overmap_heavy" = 25)
 
 /obj/structure/overmap/nanotrasen/solgov/carrier
@@ -28,7 +41,6 @@
 	//Tanky
 	obj_integrity = 1000
 	max_integrity = 1000
-	integrity_failure = 1000
 	armor = list("overmap_light" = 90, "overmap_medium" = 70, "overmap_heavy" = 20)
 
 /obj/structure/overmap/nanotrasen/solgov/aetherwhisp
@@ -43,7 +55,6 @@
 	bound_width = 128
 	obj_integrity = 750
 	max_integrity = 750
-	integrity_failure = 750
 	armor = list("overmap_light" = 90, "overmap_medium" = 50, "overmap_heavy" = 25)
 
 //Player Versions
@@ -51,8 +62,15 @@
 /obj/structure/overmap/nanotrasen/solgov/aetherwhisp/starter
 	icon = 'nsv13/icons/overmap/nanotrasen/aetherwhisp.dmi'
 	role = MAIN_OVERMAP
+	obj_integrity = 750
 	max_integrity = 750 //She's fragile and relies heavily on shields.
-	integrity_failure = 750
+	starting_system = "Staging" //Required for all player ships
+	armor = list("overmap_light" = 99, "overmap_medium" = 50, "overmap_heavy" = 25)
+
+/obj/structure/overmap/nanotrasen/solgov/vnc/starter
+	role = MAIN_OVERMAP
+	obj_integrity = 600
+	max_integrity = 600//you will eat the ROUNDS.
 	starting_system = "Staging" //Required for all player ships
 	armor = list("overmap_light" = 99, "overmap_medium" = 50, "overmap_heavy" = 25)
 
@@ -65,18 +83,24 @@
 	shots_left = 10000 //Issa laser.
 	torpedoes = 10
 	missiles = 10
+	torpedo_type = /obj/item/projectile/guided_munition/torpedo/ai
+	missile_type = /obj/item/projectile/guided_munition/missile/ai
 
 // Solgov Kadesh? Solgov Kadesh.
 /obj/structure/overmap/nanotrasen/solgov/ai/interdictor
 	name = "Capiens class medium cruiser"
 	desc = "A SolGov pursuit craft, meant for tracking and cornering high value targets."
+	icon = 'nsv13/icons/overmap/new/solgov/destroyer.dmi'
+	icon_state = "cruiser"
 	obj_integrity = 1200
 	max_integrity = 1200
-	integrity_failure = 1200
 	ai_flags = AI_FLAG_BATTLESHIP | AI_FLAG_DESTROYER | AI_FLAG_ELITE
 	max_tracking_range = 70
-	flak_battery_amount = 2
 	combat_dice_type = /datum/combat_dice/cruiser
+
+/obj/structure/overmap/nanotrasen/solgov/ai/interdictor/apply_weapons()
+	. = ..()
+	new /datum/overmap_ship_weapon/flak(src, TRUE, 2)
 
 /obj/structure/overmap/nanotrasen/solgov/ai/interdictor/Initialize(mapload)
 	. = ..()
@@ -96,6 +120,18 @@
 	can_resupply = TRUE
 	combat_dice_type = /datum/combat_dice/carrier
 
+
+/obj/structure/overmap/nanotrasen/solgov/vnc/ai
+	ai_controlled = TRUE
+	ai_flags = AI_FLAG_DESTROYER
+	ai_can_launch_fighters = TRUE //AI variable. Allows your ai ships to spawn fighter craft
+	ai_fighter_type = list(/obj/structure/overmap/nanotrasen/solgov/ai/fighter)
+	shots_left = 10000 //Issa laser.
+	torpedo_type = /obj/item/projectile/guided_munition/torpedo/shredder/ai/vnc
+	torpedoes = 10
+	can_resupply = TRUE
+	combat_dice_type = /datum/combat_dice/frigate
+
 //These little bastards are feckin horrible
 /obj/structure/overmap/nanotrasen/solgov/ai/fighter //need custom AI behaviour to escort bombers if applicable
 	name = "peregrine class attack fighter"
@@ -106,7 +142,6 @@
 	brakes = FALSE
 	obj_integrity = 125
 	max_integrity = 125 //Super squishy!
-	integrity_failure = 125
 	sprite_size = 32
 	mass = MASS_TINY
 	bound_width = 32 //Change this on a per ship basis
@@ -119,17 +154,30 @@
 
 /obj/structure/overmap/nanotrasen/solgov/ai/fighter/apply_weapons()
 	// Burst fire on solgov fighters
-	var/datum/ship_weapon/SW = new /datum/ship_weapon/burst_phaser( src )
-	SW.burst_size = 3
-	weapon_types[ FIRE_MODE_RED_LASER ] = SW
+	var/datum/overmap_ship_weapon/osw = new /datum/overmap_ship_weapon/burst_phaser(src)
+	osw.burst_size = 3
 	//The bigger the ship, the tankier the shields....
 	AddComponent(/datum/component/overmap_shields, mass*600, mass*600, mass*15)
 
 /obj/structure/overmap/nanotrasen/solgov/proc/apply_medium_ai_weapons()
-	weapon_types[ FIRE_MODE_RED_LASER ] = new /datum/ship_weapon/burst_phaser( src )
-	weapon_types[ FIRE_MODE_BLUE_LASER ] = new /datum/ship_weapon/phaser( src )
-	weapon_types[ FIRE_MODE_LASER_PD ] = new /datum/ship_weapon/phaser_pd( src )
-	weapon_types[ FIRE_MODE_AMS_LASER ] = new /datum/ship_weapon/laser_ams( src )
+	new /datum/overmap_ship_weapon/burst_phaser(src, FALSE)
+	new /datum/overmap_ship_weapon/phaser(src, FALSE)
+	new /datum/overmap_ship_weapon/phaser_pd(src, FALSE)
+	new /datum/overmap_ship_weapon/laser_ams(src)
+
+	// Need to enable the AI ship's countermeasures mode so they can actually use laser ams
+	for( var/datum/ams_mode/atype in src.ams_modes )
+		// if ( istype( atype, /datum/ams_mode/countermeasures ) )
+		atype.enabled = TRUE
+
+	//The bigger the ship, the tankier the shields....
+	AddComponent(/datum/component/overmap_shields, mass*600, mass*600, mass*15)
+
+/obj/structure/overmap/nanotrasen/solgov/proc/apply_light_ai_weapons()  // this is the von neumann only for now, but maybe....
+	new /datum/overmap_ship_weapon/burst_phaser(src, FALSE)
+	new /datum/overmap_ship_weapon/phaser_pd(src, FALSE)
+	new /datum/overmap_ship_weapon/laser_ams(src)
+	new /datum/overmap_ship_weapon/torpedo_launcher(src)  // Full spread, fire
 
 	// Need to enable the AI ship's countermeasures mode so they can actually use laser ams
 	for( var/datum/ams_mode/atype in src.ams_modes )
@@ -140,12 +188,13 @@
 	AddComponent(/datum/component/overmap_shields, mass*600, mass*600, mass*15)
 
 /obj/structure/overmap/nanotrasen/solgov/apply_weapons()
-	// Solgov do not need Nanotrasen weapons registered on roundstart. This bloats the ship's weapon_types and makes cycling via spacebar take much longer
-	// . = ..()
-	weapon_types[FIRE_MODE_AMS] = new /datum/ship_weapon/vls(src)
+	return
 
 /obj/structure/overmap/nanotrasen/solgov/carrier/ai/apply_weapons() // Kmc why didn't you use /solgov/ai for your ship childtypes
 	apply_medium_ai_weapons()
+
+/obj/structure/overmap/nanotrasen/solgov/vnc/ai/apply_weapons()
+	apply_light_ai_weapons()
 
 /obj/structure/overmap/nanotrasen/solgov/aetherwhisp/ai/apply_weapons()
 	apply_medium_ai_weapons()

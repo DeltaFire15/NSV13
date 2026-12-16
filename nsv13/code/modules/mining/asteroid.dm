@@ -72,9 +72,14 @@ GLOBAL_LIST_EMPTY(asteroid_spawn_markers)		//handles mining asteroids, kind of s
 	armor = list("overmap_light" = 100, "overmap_medium" = 100, "overmap_heavy" = 25)
 	overmap_deletion_traits = DELETE_UNOCCUPIED_ON_DEPARTURE | DAMAGE_DELETES_UNOCCUPIED | DAMAGE_STARTS_COUNTDOWN | FIGHTERS_ARE_OCCUPANTS
 	deletion_teleports_occupants = TRUE
+	weapon_addition_allowed = FALSE
 
 /obj/structure/overmap/asteroid/apply_weapons()
-	return FALSE //Lol, no.
+	return //Lol, no.
+
+/obj/structure/overmap/asteroid/start_piloting(mob/living/carbon/user, position)
+	. = ..()
+	stop_piloting(user) //Dirty but that is what you get for trying to do this.
 
 /obj/structure/overmap/asteroid/medium
 	name = "Asteroid (Non Ferrous)"
@@ -130,8 +135,8 @@ GLOBAL_LIST_EMPTY(asteroid_spawn_markers)		//handles mining asteroids, kind of s
 		center = T
 	else
 		center = locate(T.x+(width/2), T.y+(height/2), T.z)
-	for(var/turf/target_turf as() in RANGE_TURFS(rand(3,5), center)) //Give that boi a nice core.
-		if(prob(85)) //Bit of random distribution
+	for(var/turf/closed/mineral/target_turf as() in RANGE_TURFS(rand(4,6), center)) //Give that boi a nice core.
+		if(prob(80)) //Bit of random distribution
 			var/turf_type = pick(core_composition)
 			target_turf.ChangeTurf(turf_type) //Make the core itself
 	// add boundaries

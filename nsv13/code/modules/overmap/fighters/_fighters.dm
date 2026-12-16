@@ -56,6 +56,7 @@ Been a mess since 2018, we'll fix it someday (probably)
 	var/random_name = TRUE
 	overmap_verbs = list(.verb/toggle_brakes, .verb/toggle_inertia, .verb/toggle_safety, .verb/show_dradis, .verb/cycle_firemode, .verb/show_control_panel, .verb/change_name, .verb/countermeasure)
 	var/busy = FALSE
+	weapon_addition_allowed = FALSE
 
 /obj/structure/overmap/small_craft/Destroy()
 	var/mob/last_pilot = pilot // Old pilot gets first shot
@@ -69,20 +70,35 @@ Been a mess since 2018, we'll fix it someday (probably)
 			var/list/copy_of_mobs_in_ship = mobs_in_ship.Copy() //Sometimes you really need to iterate on a list while it's getting modified
 			for(var/mob/living/M in copy_of_mobs_in_ship)
 				to_chat(M, "<span class='warning'>This ship is not equipped with an escape pod! Unable to eject.</span>")
+				stop_piloting(M, TRUE, TRUE)
 				M.apply_damage(200)
-				eject(M, force=TRUE)
 
 	last_overmap?.overmaps_in_ship -= src
+	return ..()
+
+/obj/structure/overmap/small_craft/GetAllContents(T, ignore_flag_1) //I'm doing this on small craft just in case anyone considers calling this on a full sized ship and gets every single atom on it returned
+	. = ..(T, ignore_flag_1)
+	if(length(linked_areas) > 0)
+		var/area/A = linked_areas[1]
+		. += A.GetAllContents(T, ignore_flag_1) //Count what's inside of any *ship level* too
+
+/obj/structure/overmap/small_craft/fire_weapon(atom/target, mob/user, datum/overmap_ship_weapon/firing_weapon, ai_aim=FALSE)
+	if(weapon_safety) //If you get in here with safeties active.
+		if(user)
+			to_chat(user, "<span class='warning'>Weapon safety interlocks are active! Use the ship verbs tab to disable them!</span>")
+		return
 	return ..()
 
 /obj/structure/overmap/small_craft/start_piloting(mob/living/carbon/user, position)
 	. = ..()
 	if(.)
 		RegisterSignal(src, COMSIG_MOB_OVERMAP_CHANGE, PROC_REF(pilot_overmap_change))
+		RegisterSignal(user, COMSIG_MOB_DEATH, PROC_REF(pilot_death))
 
 /obj/structure/overmap/small_craft/key_down(key, client/user)
 	if(disruption && prob(min(95, disruption)))
-		to_chat(src, "The controls buzz angrily.")
+		if(user)
+			to_chat(user, "<span class='warning'>The controls buzz angrily!</span>")
 		playsound(helm, 'sound/machines/buzz-sigh.ogg', 75, 1)
 		return
 	. = ..()
@@ -127,12 +143,6 @@ Been a mess since 2018, we'll fix it someday (probably)
 	var/obj/item/fighter_component/countermeasure_dispenser/CD = loadout.get_slot(HARDPOINT_SLOT_COUNTERMEASURE)
 	data["countermeasures"] = CD ? CD.charges : 0
 	data["max_countermeasures"] = CD ? CD.max_charges : 0
-	var/obj/item/fighter_component/primary/P = loadout.get_slot(HARDPOINT_SLOT_PRIMARY)
-	data["primary_ammo"] = P ? P.get_ammo() : 0
-	data["max_primary_ammo"] = P ? P.get_max_ammo() : 0
-	var/obj/item/fighter_component/secondary/S = loadout.get_slot(HARDPOINT_SLOT_SECONDARY)
-	data["secondary_ammo"] = S ? S.get_ammo() : 0
-	data["max_secondary_ammo"] = S ? S.get_max_ammo() : 0
 
 	var/obj/item/fighter_component/apu/APU = loadout.get_slot(HARDPOINT_SLOT_APU)
 	data["fuel_pump"] = APU ? APU.fuel_line : FALSE
@@ -161,17 +171,32 @@ Been a mess since 2018, we'll fix it someday (probably)
 		data["ftl_active"] = FALSE
 		data["ftl_target"] = FALSE
 
-	for(var/slot in loadout.equippable_slots)
-		var/obj/item/fighter_component/weapon = loadout.hardpoint_slots[slot]
-		//Look for any "primary" hardpoints, be those guns or utility slots
-		if(!weapon)
-			continue
-		if(weapon.fire_mode == FIRE_MODE_ANTI_AIR)
-			data["primary_ammo"] = weapon.get_ammo()
-			data["max_primary_ammo"] = weapon.get_max_ammo()
-		if(weapon.fire_mode == FIRE_MODE_TORPEDO)
-			data["secondary_ammo"] = weapon.get_ammo()
-			data["max_secondary_ammo"] = weapon.get_max_ammo()
+	var/primary_ammo = 0
+	var/primary_max_ammo = 0
+	var/secondary_ammo = 0
+	var/secondary_max_ammo = 0
+
+	var/obj/item/fighter_component/primary/prim
+	prim = loadout.get_slot(HARDPOINT_SLOT_PRIMARY)
+	if(!prim)
+		prim = loadout.get_slot(HARDPOINT_SLOT_UTILITY_PRIMARY)
+	var/obj/item/fighter_component/secondary/sec
+	sec = loadout.get_slot(HARDPOINT_SLOT_SECONDARY)
+	if(!sec)
+		sec = loadout.get_slot(HARDPOINT_SLOT_UTILITY_SECONDARY)
+
+	if(prim)
+		primary_ammo = prim.get_ammo()
+		primary_max_ammo = prim.get_max_ammo()
+	if(sec)
+		secondary_ammo = sec.get_ammo()
+		secondary_max_ammo = sec.get_max_ammo()
+
+	data["primary_ammo"] = primary_ammo
+	data["max_primary_ammo"] = primary_max_ammo
+	data["secondary_ammo"] = secondary_ammo
+	data["max_secondary_ammo"] = secondary_max_ammo
+
 	var/list/hardpoints_info = list()
 	var/list/occupants_info = list()
 	for(var/obj/item/fighter_component/FC in contents)
@@ -195,18 +220,20 @@ Been a mess since 2018, we'll fix it someday (probably)
 	return data
 
 /obj/structure/overmap/small_craft/ui_act(action, params, datum/tgui/ui)
-	if(..() || ((usr != pilot) && (!IsAdminGhost(usr))))
+	. = ..()
+	if(. || ((usr != pilot) && (!IsAdminGhost(usr))))
 		return
 	if(disruption && prob(min(95, disruption)))
-		to_chat(src, "The controls buzz angrily.")
+		to_chat(usr, "<span class='warning'>The controls buzz angrily!</span>")
 		relay('sound/machines/buzz-sigh.ogg')
-		return
+		return TRUE
 	var/atom/movable/target = locate(params["id"])
 	switch(action)
 		if("examine")
 			if(!target)
 				return
 			to_chat(usr, "<span class='notice'>[target.desc]</span>")
+			. = TRUE
 		if("eject_hardpoint")
 			if(!target)
 				return
@@ -218,6 +245,7 @@ Been a mess since 2018, we'll fix it someday (probably)
 				return
 			to_chat(usr, "<span class='notice>You uninstall [target.name] from [src].</span>")
 			loadout.remove_hardpoint(FC, FALSE)
+			. = TRUE
 		if("dump_hardpoint")
 			if(!target)
 				return
@@ -229,6 +257,7 @@ Been a mess since 2018, we'll fix it someday (probably)
 				return
 			to_chat(usr, "<span class='notice>You dump [target.name]'s contents.</span>")
 			loadout.dump_contents(FC)
+			. = TRUE
 		if("kick")
 			if(!target)
 				return
@@ -239,6 +268,7 @@ Been a mess since 2018, we'll fix it someday (probably)
 			canopy_open = FALSE
 			toggle_canopy()
 			stop_piloting(L)
+			. = TRUE
 		if("fuel_pump")
 			var/obj/item/fighter_component/apu/APU = loadout.get_slot(HARDPOINT_SLOT_APU)
 			if(!APU)
@@ -246,9 +276,11 @@ Been a mess since 2018, we'll fix it someday (probably)
 				return
 			var/obj/item/fighter_component/engine/engine = loadout.get_slot(HARDPOINT_SLOT_ENGINE)
 			if(!engine)
-				to_chat(usr, "<span class='warning'>You can't send fuel to an APU that isn't installed.</span>")
+				to_chat(usr, "<span class='warning'>[src] does not have an engine installed!</span>")
+				return
 			APU.toggle_fuel_line()
 			playsound(src, 'nsv13/sound/effects/fighters/warmup.ogg', 100, FALSE)
+			. = TRUE
 		if("battery")
 			var/obj/item/fighter_component/battery/battery = loadout.get_slot(HARDPOINT_SLOT_BATTERY)
 			if(!battery)
@@ -256,6 +288,7 @@ Been a mess since 2018, we'll fix it someday (probably)
 				return
 			battery.toggle()
 			to_chat(usr, "You flip the battery switch.</span>")
+			. = TRUE
 		if("apu")
 			var/obj/item/fighter_component/apu/APU = loadout.get_slot(HARDPOINT_SLOT_APU)
 			if(!APU)
@@ -263,17 +296,20 @@ Been a mess since 2018, we'll fix it someday (probably)
 				return
 			APU.toggle()
 			playsound(src, 'nsv13/sound/effects/fighters/warmup.ogg', 100, FALSE)
+			. = TRUE
 		if("ignition")
 			var/obj/item/fighter_component/engine/engine = loadout.get_slot(HARDPOINT_SLOT_ENGINE)
 			if(!engine)
 				to_chat(usr, "<span class='warning'>[src] does not have an engine installed!</span>")
 				return
 			engine.try_start()
+			. = TRUE
 		if("canopy_lock")
 			var/obj/item/fighter_component/canopy/canopy = loadout.get_slot(HARDPOINT_SLOT_CANOPY)
 			if(!canopy)
 				return
 			toggle_canopy()
+			. = TRUE
 		if("docking_mode")
 			var/obj/item/fighter_component/docking_computer/DC = loadout.get_slot(HARDPOINT_SLOT_DOCKING)
 			if(!DC || !istype(DC))
@@ -282,33 +318,34 @@ Been a mess since 2018, we'll fix it someday (probably)
 			to_chat(usr, "<span class='notice'>You [DC.docking_mode ? "disengage" : "engage"] [src]'s docking computer.</span>")
 			DC.docking_mode = !DC.docking_mode
 			relay('nsv13/sound/effects/fighters/switch.ogg')
-			return
+			return TRUE
 		if("brakes")
 			toggle_brakes()
 			relay('nsv13/sound/effects/fighters/switch.ogg')
-			return
+			return TRUE
 		if("inertial_dampeners")
 			toggle_inertia()
 			relay('nsv13/sound/effects/fighters/switch.ogg')
-			return
+			return TRUE
 		if("weapon_safety")
 			toggle_safety()
 			relay('nsv13/sound/effects/fighters/switch.ogg')
-			return
+			return TRUE
 		if("target_lock")
 			relay('nsv13/sound/effects/fighters/switch.ogg')
 			dump_locks()
-			return
+			return TRUE
 		if("mag_release")
 			if(!mag_lock)
 				return
 			mag_lock.abort_launch()
+			. = TRUE
 		if("master_caution")
 			set_master_caution(FALSE)
-			return
+			return TRUE
 		if("show_dradis")
 			dradis?.ui_interact(usr)
-			return
+			return TRUE
 		if("toggle_ftl")
 			var/obj/item/fighter_component/ftl/ftl = loadout.get_slot(HARDPOINT_SLOT_FTL)
 			if(!ftl)
@@ -316,6 +353,7 @@ Been a mess since 2018, we'll fix it someday (probably)
 				return
 			ftl.toggle()
 			relay('nsv13/sound/effects/fighters/switch.ogg')
+			. = TRUE
 		if("anchor_ftl")
 			var/obj/item/fighter_component/ftl/ftl = loadout.get_slot(HARDPOINT_SLOT_FTL)
 			if(!ftl)
@@ -327,6 +365,7 @@ Been a mess since 2018, we'll fix it someday (probably)
 			else
 				to_chat(usr, "<span class='warning'>Unable to update telemetry. Ensure you are in proximity to a Seegson FTL drive.</span>")
 			relay('nsv13/sound/effects/fighters/switch.ogg')
+			. = TRUE
 		if("return_jump")
 			var/obj/item/fighter_component/ftl/ftl = loadout.get_slot(HARDPOINT_SLOT_FTL)
 			if(!ftl)
@@ -337,12 +376,12 @@ Been a mess since 2018, we'll fix it someday (probably)
 			if(!ftl.anchored_to)
 				to_chat(usr, "<span class='warning'>Unable to comply. FTL tether lost.</span>")
 				return
-			var/datum/star_system/dest = SSstar_system.ships[ftl.anchored_to]["current_system"]
+			var/datum/star_system/dest = ftl.anchored_to.current_system
 			if(!dest)
 				to_chat(usr, "<span class='warning'>Unable to comply. Target beacon is currently in FTL transit.</span>")
 				return
 			ftl.jump(dest)
-			return
+			return TRUE
 		if("set_name")
 			var/new_name = stripped_input(usr, message="What do you want to name \
 				your fighter? Keep in mind that particularly terrible names may be \
@@ -351,10 +390,10 @@ Been a mess since 2018, we'll fix it someday (probably)
 				return
 			message_admins("[key_name_admin(usr)] renamed a fighter to [new_name] [ADMIN_LOOKUPFLW(src)].")
 			name = new_name
-			return
+			return TRUE
 		if("toggle_maintenance")
 			maintenance_mode = !maintenance_mode
-			return
+			return TRUE
 
 	relay('nsv13/sound/effects/fighters/switch.ogg')
 
@@ -388,6 +427,34 @@ Been a mess since 2018, we'll fix it someday (probably)
 						/obj/item/fighter_component/battery,
 						/obj/item/fighter_component/primary/cannon)
 
+/obj/structure/overmap/small_craft/combat/solgov
+	name = "Peregrine class attack fighter"
+	desc = "A Peregrine class attack fighter, solgov's only premiere fighter, mounting minature capital grade phasers and a tiny shield generator."
+	icon = 'nsv13/icons/overmap/new/solgov/playablefighter.dmi'
+	armor = list("melee" = 60, "bullet" = 60, "laser" = 60, "energy" = 30, "bomb" = 30, "bio" = 100, "rad" = 90, "fire" = 90, "acid" = 80, "overmap_light" = 5, "overmap_medium" = 0, "overmap_heavy" = 10)
+	sprite_size = 32
+	damage_states = FALSE //temp
+	max_integrity = 125 //shields, BUT the shield now precludes armor. 150 EHP excluding the shield, 275 including it, still less than an armored fighter. it's adminspawn anway.
+	max_angular_acceleration = 200
+	speed_limit = 10
+	pixel_w = -16
+	pixel_z = -20
+	components = list(/obj/item/fighter_component/fuel_tank,
+						/obj/item/fighter_component/avionics,
+						/obj/item/fighter_component/apu,
+						/obj/item/fighter_component/targeting_sensor,
+						/obj/item/fighter_component/engine,
+						/obj/item/fighter_component/countermeasure_dispenser,
+						/obj/item/fighter_component/oxygenator,
+						/obj/item/fighter_component/canopy,
+						/obj/item/fighter_component/docking_computer,
+						/obj/item/fighter_component/battery,
+						/obj/item/fighter_component/primary/laser,
+						/obj/item/fighter_component/armour_plating/tier6)   // no armor because shield generator, if you add armor you have to give up on the shields.
+
+
+
+
 /obj/structure/overmap/small_craft/escapepod
 	name = "Escape Pod"
 	desc = "An escape pod launched from a space faring vessel. It only has very limited thrusters and is thus very slow."
@@ -403,7 +470,8 @@ Been a mess since 2018, we'll fix it someday (probably)
 	essential = TRUE
 	escape_pod_type = null // This would just be silly
 	speed_limit = 2 //This, for reference, will feel suuuuper slow, but this is intentional
-	loadout_type = LOADOUT_UTILITY_ONLY
+	loadout_type = LOADOUT_ESCAPE_POD
+	req_one_access = list() //Anyone can force eject people from escape pods.
 	components = list(/obj/item/fighter_component/fuel_tank,
 						/obj/item/fighter_component/avionics,
 						/obj/item/fighter_component/apu,
@@ -464,13 +532,14 @@ Been a mess since 2018, we'll fix it someday (probably)
 	. = ..()
 	if(random_name)
 		name = generate_fighter_name()
-	apply_weapons()
 	loadout = AddComponent(loadout_type)
 	if(dradis_type)
 		dradis = new dradis_type(src) //Fighters need a way to find their way home.
 		dradis.linked = src
 	set_light(4)
-	obj_integrity = max_integrity
+	var/obj/structure/overmap/OM = loc.get_overmap()
+	if(OM) //Actually register that we are inside the ship when spawned
+		OM.overmaps_in_ship |= src
 	RegisterSignal(src, COMSIG_MOVABLE_MOVED, PROC_REF(handle_moved)) //Used to smoothly transition from ship to overmap
 	var/obj/item/fighter_component/engine/engineGoesLast = null
 	if(build_components.len)
@@ -491,19 +560,65 @@ Been a mess since 2018, we'll fix it someday (probably)
 	add_overlay(canopy)
 	update_visuals()
 
+/obj/structure/overmap/small_craft/tool_act(mob/living/user, obj/item/I, tool_type)
+	if(operators && LAZYFIND(operators, user))
+		to_chat(user, "<span class='warning'>You can't reach [src]'s exterior from in here.</span>")
+		return TRUE
+	return ..()
+
 /obj/structure/overmap/small_craft/attackby(obj/item/W, mob/user, params)
 	if(operators && LAZYFIND(operators, user))
 		to_chat(user, "<span class='warning'>You can't reach [src]'s exterior from in here.</span>")
-		return FALSE
+		return TRUE
+
+	add_fingerprint(user)
+	if(istype(W, /obj/item/card/id) || istype(W, /obj/item/modular_computer/tablet/pda))
+		if(!allowed(user))
+			var/ersound = pick('nsv13/sound/effects/computer/error.ogg','nsv13/sound/effects/computer/error2.ogg','nsv13/sound/effects/computer/error3.ogg')
+			playsound(src, ersound, 100, 1)
+			to_chat(user, "<span class='warning'>Access denied</span>")
+			return TRUE
+		if(alert("What do you want to do?",name,"Eject Occupants","Maintenance Mode") == "Eject Occupants")
+			if(!Adjacent(user))
+				return TRUE
+			to_chat(user, "<span class='warning'>Ejecting all current occupants from [src] and activating inertial dampeners...</span>")
+			force_eject()
+		else
+			if(!Adjacent(user))
+				return TRUE
+			to_chat(user, "<span class='warning'>You swipe your card and [maintenance_mode ? "disable" : "enable"] maintenance protocols.</span>")
+			maintenance_mode = !maintenance_mode
+		return TRUE
+
+	if(istype(W, /obj/item/ship_weapon/ammunition/countermeasure_charge))
+		var/obj/item/ship_weapon/ammunition/countermeasure_charge/CC = W
+		var/obj/item/fighter_component/countermeasure_dispenser/CD = loadout.get_slot(HARDPOINT_SLOT_COUNTERMEASURE)
+		if(CD)
+			if(CD.charges == CD.max_charges)
+				to_chat("<span class='warning'>You try to insert the countermeasure charge, but there's no space for more charges in the countermeasure dispenser!</span>")
+				return TRUE
+			else
+				var/ChargeChange = clamp(CC.restock_amount + CD.charges, CD.max_charges, 0) - CD.charges
+				to_chat("<span>You successfully reload the countermeasure dispenser in [src]</span>")
+				CC.restock_amount -= ChargeChange
+				CD.charges += ChargeChange
+				if(CC.restock_amount == 0)
+					qdel(W)
+				return TRUE
+		else
+			to_chat("<span class='warning'>You try to insert the countermeasure charge, but there's nothing to put it in!</span>")
+			return TRUE
+
 	for(var/slot in loadout.equippable_slots)
 		var/obj/item/fighter_component/FC = loadout.get_slot(slot)
 		if(FC?.load(src, W))
-			return FALSE
+			return TRUE
 	if(istype(W, /obj/item/fighter_component))
 		var/obj/item/fighter_component/FC = W
 		loadout.install_hardpoint(FC)
-		return FALSE
-	..()
+		return TRUE
+
+	return ..()
 
 /obj/structure/overmap/small_craft/MouseDrop_T(atom/movable/target, mob/user)
 	. = ..()
@@ -523,7 +638,7 @@ Been a mess since 2018, we'll fix it someday (probably)
 				playsound(src, 'sound/effects/glasshit.ogg', 75, 1)
 				user.visible_message("<span class='warning'>You bang on the canopy.</span>", "<span class='warning'>[user] bangs on [src]'s canopy.</span>")
 				return FALSE
-			if(operators.len >= max_passengers)
+			if(length(operators) >= max_passengers)
 				to_chat(user, "<span class='warning'>[src]'s passenger compartment is full!")
 				return FALSE
 			to_chat(target, "[(user == target) ? "You start to climb into [src]'s passenger compartment" : "[user] starts to lift you into [src]'s passenger compartment"]")
@@ -553,6 +668,7 @@ Been a mess since 2018, we'll fix it someday (probably)
 	if(eject_mob && !eject(M, force))
 		return FALSE
 	UnregisterSignal(src, COMSIG_MOB_OVERMAP_CHANGE)
+	UnregisterSignal(M, COMSIG_MOB_DEATH)
 	M.stop_sound_channel(CHANNEL_SHIP_ALERT)
 	M.remove_verb(overmap_verbs)
 	return ..()
@@ -581,6 +697,13 @@ Been a mess since 2018, we'll fix it someday (probably)
 	if(newOM != src)
 		INVOKE_ASYNC(src, PROC_REF(stop_piloting), M, FALSE, TRUE)
 
+/obj/structure/overmap/small_craft/proc/pilot_death(mob/living/M)
+	SIGNAL_HANDLER
+	var/obj/item/fighter_component/docking_computer/DC = loadout.get_slot(HARDPOINT_SLOT_DOCKING)
+	if(!DC)
+		return
+	DC.docking_mode = TRUE
+
 /obj/structure/overmap/small_craft/escapepod/eject(mob/living/M, force=FALSE)
 	. = ..()
 	if(. && !length(mobs_in_ship) && !(QDELETED(src) || QDESTROYING(src))) // Last one out means we don't need this anymore
@@ -596,7 +719,8 @@ Been a mess since 2018, we'll fix it someday (probably)
 	escape_pod.faction = faction
 	escape_pod.last_overmap = last_overmap
 	escape_pod.current_system = current_system
-	current_system.system_contents += escape_pod
+	if(current_system) //Very rare case of manned craft blowing up on a ship z.
+		current_system.system_contents += escape_pod
 	escape_pod.desired_angle = 0
 	escape_pod.user_thrust_dir = NORTH
 	var/obj/item/fighter_component/docking_computer/DC = escape_pod.loadout.get_slot(HARDPOINT_SLOT_DOCKING)
@@ -647,8 +771,8 @@ Been a mess since 2018, we'll fix it someday (probably)
 			to_chat(user, "<span class='notice'>Use the <b> Ctrl + Scroll Wheel</b> to zoom in / out. \
 						Press <b>Space</b> to cycle fire modes. \
 						Press <b>X</b> to cycle inertial dampners. \
-						Press <b>Alt<b> to cycle the handbrake. \
-						Press <b>C<b> to cycle mouse free movement.</span>")
+						Press <b>Alt</b> to cycle the handbrake. \
+						Press <b>C</b> to cycle mouse free movement.</span>")
 			return TRUE
 
 /obj/structure/overmap/small_craft/proc/force_eject(force = FALSE)
@@ -678,52 +802,15 @@ Been a mess since 2018, we'll fix it someday (probably)
 	forceMove(locate(250, y, z))
 	//check_overmap_elegibility(TRUE)
 
-/obj/structure/overmap/small_craft/proc/throw_pilot(damage = 200) //Used when yeeting a pilot out of an exploding ship
+///Unused proc.
+/obj/structure/overmap/small_craft/proc/throw_pilot(damage = 200) //Could be used when yeeting a pilot out of an exploding ship
 	if(SSmapping.level_trait(z, ZTRAIT_OVERMAP)) //Check if we're on the overmap
 		damage *= 2
 	var/list/victims = force_eject(TRUE)
 	for(var/mob/living/M as() in victims)
 		M.apply_damage(damage)
 
-
-/obj/structure/overmap/small_craft/attackby(obj/item/W, mob/user, params)   //fueling and changing equipment
-	add_fingerprint(user)
-	if(istype(W, /obj/item/card/id) || istype(W, /obj/item/modular_computer/tablet/pda) && length(operators))
-		if(!allowed(user))
-			var/ersound = pick('nsv13/sound/effects/computer/error.ogg','nsv13/sound/effects/computer/error2.ogg','nsv13/sound/effects/computer/error3.ogg')
-			playsound(src, ersound, 100, 1)
-			to_chat(user, "<span class='warning'>Access denied</span>")
-			return
-		if(alert("What do you want to do?",name,"Eject Occupants","Maintenance Mode") == "Eject Occupants")
-			if(!Adjacent(user))
-				return
-			to_chat(user, "<span class='warning'>Ejecting all current occupants from [src] and activating inertial dampeners...</span>")
-			force_eject()
-		else
-			if(!Adjacent(user))
-				return
-			to_chat(user, "<span class='warning'>You swipe your card and [maintenance_mode ? "disable" : "enable"] maintenance protocols.</span>")
-			maintenance_mode = !maintenance_mode
-
-	if(istype(W, /obj/item/ship_weapon/ammunition/countermeasure_charge))
-		var/obj/item/ship_weapon/ammunition/countermeasure_charge/CC = W
-		var/obj/item/fighter_component/countermeasure_dispenser/CD = loadout.get_slot(HARDPOINT_SLOT_COUNTERMEASURE)
-		if(CD)
-			if(CD.charges == CD.max_charges)
-				to_chat("<span class='warning'>You try to insert the countermeasure charge, but there's no space for more charges in the countermeasure dispenser!</span>")
-			else
-				var/ChargeChange = clamp(CC.restock_amount + CD.charges, CD.max_charges, 0) - CD.charges
-				to_chat("<span>You successfully reload the countermeasure dispenser in [src]</span>")
-				CC.restock_amount -= ChargeChange
-				CD.charges += ChargeChange
-				if(CC.restock_amount == 0)
-					qdel(W)
-		else
-			to_chat("<span class='warning'>You try to insert the countermeasure charge, but there's nothing to put it in!</span>")
-	return ..()
-
-
-/obj/structure/overmap/small_craft/take_damage(damage_amount, damage_type = BRUTE, damage_flag = 0, sound_effect = 1, bypasses_shields = FALSE)
+/obj/structure/overmap/small_craft/take_damage(damage_amount, damage_type = BRUTE, damage_flag = 0, sound_effect = 1, nsv_damagesound = TRUE)
 	var/obj/item/fighter_component/armour_plating/A = loadout.get_slot(HARDPOINT_SLOT_ARMOUR)
 	if(A && istype(A))
 		A.take_damage(damage_amount, damage_type, damage_flag, sound_effect)
@@ -733,6 +820,9 @@ Been a mess since 2018, we'll fix it someday (probably)
 		relay(pick('nsv13/sound/effects/ship/freespace2/ding1.wav', 'nsv13/sound/effects/ship/freespace2/ding2.wav', 'nsv13/sound/effects/ship/freespace2/ding3.wav', 'nsv13/sound/effects/ship/freespace2/ding4.wav', 'nsv13/sound/effects/ship/freespace2/ding5.wav'))
 	else
 		. = ..()
+		if(obj_integrity <= 0)
+			return //We're already ejecting or blowing up.
+
 	var/obj/item/fighter_component/canopy/C = loadout.get_slot(HARDPOINT_SLOT_CANOPY)
 	if(!C) //Riding without a canopy is not without consequences
 		if(prob(30)) //Ouch!
@@ -793,11 +883,19 @@ Been a mess since 2018, we'll fix it someday (probably)
 	return ..()
 
 /obj/structure/overmap/small_craft/can_friendly_fire()
-	if(fire_mode == 1)
-		var/obj/item/fighter_component/primary/P = loadout.get_slot(HARDPOINT_SLOT_UTILITY_PRIMARY)
+	if(!gunner)
+		return FALSE
+	if(controlled_weapons[gunner] == OSW_FIGHTER_MAIN_WEAPON)
+		var/obj/item/fighter_component/primary/P
+		P = loadout.get_slot(HARDPOINT_SLOT_PRIMARY)
+		if(!P)
+			P = loadout.get_slot(HARDPOINT_SLOT_UTILITY_PRIMARY)
 		return (P && istype(P) && P.bypass_safety)
-	else if(fire_mode == 2)
-		var/obj/item/fighter_component/secondary/S = loadout.get_slot(HARDPOINT_SLOT_UTILITY_SECONDARY)
+	else if(controlled_weapons[gunner] == OSW_FIGHTER_SECONDARY_WEAPON)
+		var/obj/item/fighter_component/secondary/S
+		S = loadout.get_slot(HARDPOINT_SLOT_SECONDARY)
+		if(!S)
+			S = loadout.get_slot(HARDPOINT_SLOT_UTILITY_SECONDARY)
 		return (S && istype(S) && S.bypass_safety)
 	return FALSE
 
@@ -816,6 +914,9 @@ Been a mess since 2018, we'll fix it someday (probably)
 
 /datum/component/ship_loadout/utility
 	equippable_slots = HARDPOINT_SLOTS_UTILITY
+
+/datum/component/ship_loadout/escape_pod
+	equippable_slots = HARDPOINT_SLOTS_ESCAPE_POD
 
 /datum/component/ship_loadout/Initialize(source)
 	. = ..()
@@ -884,7 +985,7 @@ due_to_damage: Was this called voluntarily (FALSE) or due to damage / external c
 	var/slot = null //Change me!
 	var/weight = 0 //Some more advanced modules will weigh your fighter down some.
 	var/power_usage = 0 //Does this module require power to process()?
-	var/fire_mode = null //Used if this is a weapon style hardpoint
+	var/fighter_fire_mode = null //Used if this is a weapon style hardpoint
 	var/active = TRUE
 
 /obj/item/fighter_component/examine(mob/user)
@@ -893,6 +994,21 @@ due_to_damage: Was this called voluntarily (FALSE) or due to damage / external c
 
 /obj/item/fighter_component/proc/toggle()
 	active = !active
+
+/obj/item/fighter_component/AltClick(mob/user)
+	. = ..()
+	if(!Adjacent(user))
+		return
+	if(!isliving(user))
+		return
+	if(!length(contents))
+		to_chat(user, "<span class='warning'>There is nothing to unload from [src]!</span>")
+		return
+	to_chat(user, "<span class='notice'>You start to unload [src]'s stored contents...</span>")
+	if(!do_after(user, 5 SECONDS, target=src))
+		return
+	to_chat(user, "<span class='notice>You dump [src]'s contents.</span>")
+	dump_contents()
 
 /obj/item/fighter_component/proc/dump_contents()
 	if(!length(contents))
@@ -903,10 +1019,10 @@ due_to_damage: Was this called voluntarily (FALSE) or due to damage / external c
 		. += AM
 
 /obj/item/fighter_component/proc/get_ammo()
-	return FALSE
+	return 0
 
 /obj/item/fighter_component/proc/get_max_ammo()
-	return FALSE
+	return 0
 
 /obj/item/fighter_component/Initialize(mapload)
 	.=..()
@@ -935,7 +1051,7 @@ due_to_damage: Was this called voluntarily (FALSE) or due to damage / external c
 	return power_tick(delta_time)
 
 //Used for weapon style hardpoints
-/obj/item/fighter_component/proc/fire(obj/structure/overmap/target)
+/obj/item/fighter_component/proc/fire(obj/structure/overmap/target, datum/overmap_ship_weapon/linked_weapon)
 	return FALSE
 
 /*
@@ -1029,6 +1145,35 @@ due_to_damage: If the removal was caused voluntarily (FALSE), or if it was cause
 	weight = 1.25
 	obj_integrity = 300
 	max_integrity = 300
+
+/obj/item/fighter_component/armour_plating/tier6
+	name = "compact shield generator array"
+	desc = "A rather heavy, and highly illegal shield generator, paired with a fine, lightly armored self-applicating emitter mesh. looking at this violates several espionage acts."
+	icon_state = "shield"
+	tier = 6	//it's top tier solgov tech.
+	weight = 1.3
+	obj_integrity = 25
+	max_integrity = 25
+	var/datum/component/overmap_shields/overmap_shields
+
+
+/obj/item/fighter_component/armour_plating/tier6/on_install(obj/structure/overmap/target)
+	. = ..()
+	if(!GetComponent(/datum/component/overmap_shields))
+		overmap_shields = target.AddComponent(/datum/component/overmap_shields, 125, 125, 15) //inital integrity, max integrity, and recharge rate. bound to change most likely
+	else
+		target.GetComponent(/datum/component/overmap_shields).set_stats(125, 125, 0)
+	target.audible_message("<span class='notice'>\The [src] starts up, humming loudly.</span>")
+
+/obj/item/fighter_component/armour_plating/tier6/remove_from(obj/structure/overmap/target, due_to_damage)
+	.=..()
+	if(overmap_shields)
+		overmap_shields.set_stats(0, 0, 0)
+		if(due_to_damage)
+			target.visible_message("<span class='warning'>\The [src] shuts down, melting into slag.</span>")
+			return //We don't reset our health if the plating was destroyed due to hits, or the increase would be useless. It DOES get reset once we install new armor, though.
+		target.visible_message("<span class='notice'>\The [src] shuts down.</span>")
+
 
 /obj/item/fighter_component/canopy
 	name = "glass canopy"
@@ -1225,6 +1370,12 @@ due_to_damage: If the removal was caused voluntarily (FALSE), or if it was cause
 	var/rpm = 0
 	var/flooded = FALSE
 
+/obj/item/fighter_component/engine/examine(mob/user)
+	. = ..()
+	if(flooded)
+		. += "<span class='notice'>You can hear liquid sloshing around inside.</span>"
+		. += "<span class='notice'>The combustion chamber is <b>screwed<b> closed.</span>"
+
 /obj/item/fighter_component/engine/flooded //made just so I can put it in pilot-specific mail
 	desc = "A mighty engine capable of propelling small spacecraft to high speeds. Something doesn't seem right, though..."
 	flooded = TRUE
@@ -1233,8 +1384,9 @@ due_to_damage: If the removal was caused voluntarily (FALSE), or if it was cause
 	. = ..()
 	if(!flooded)
 		return
-	to_chat(user, "<span class='notice'>You start to purge [src] of its flooded fuel.</span>")
+	balloon_alert(user, "You start to purge [src] of its flooded fuel.")
 	if(do_after(user, 10 SECONDS, target=src))
+		balloon_alert(user, "You finish clearing the fuel out of [src].")
 		flooded = FALSE
 		shake_animation()
 
@@ -1451,9 +1603,9 @@ As a rule of thumb, primaries are small guns that take ammo boxes, secondaries a
 Utility modules can be either one of these types, just ensure you set its slot to HARDPOINT_SLOT_UTILITY
 */
 /obj/item/fighter_component/primary
-	name = "\improper Fuck you"
+	name = "\improper primary weapon"
 	slot = HARDPOINT_SLOT_PRIMARY
-	fire_mode = FIRE_MODE_ANTI_AIR
+	fighter_fire_mode = OSW_FIGHTER_MAIN_WEAPON
 	var/overmap_select_sound = 'nsv13/sound/effects/ship/pdc_start.ogg'
 	var/overmap_firing_sounds = list('nsv13/sound/effects/fighters/autocannon.ogg')
 	var/accepted_ammo = /obj/item/ammo_box/magazine
@@ -1461,7 +1613,6 @@ Utility modules can be either one of these types, just ensure you set its slot t
 	var/list/ammo = list()
 	var/burst_size = 1
 	var/fire_delay = 0
-	var/allowed_roles = OVERMAP_USER_ROLE_GUNNER
 	var/bypass_safety = FALSE
 
 /obj/item/fighter_component/primary/dump_contents()
@@ -1480,34 +1631,71 @@ Utility modules can be either one of these types, just ensure you set its slot t
 
 //Ensure we get the genericised equipment mounts.
 /obj/structure/overmap/small_craft/apply_weapons()
-	if(!weapon_types[FIRE_MODE_ANTI_AIR])
-		weapon_types[FIRE_MODE_ANTI_AIR] = new/datum/ship_weapon/fighter_primary(src)
-	if(!weapon_types[FIRE_MODE_TORPEDO])
-		weapon_types[FIRE_MODE_TORPEDO] = new/datum/ship_weapon/fighter_secondary(src)
+	 new /datum/overmap_ship_weapon/fighter/primary(src, FALSE)
+	 new /datum/overmap_ship_weapon/fighter/secondary(src)
 
-//Burst arg currently unused for this proc.
-/obj/structure/overmap/proc/primary_fire(obj/structure/overmap/target, ai_aim = FALSE, burst = 1)
-	hardpoint_fire(target, FIRE_MODE_ANTI_AIR)
+/obj/structure/overmap/proc/hardpoint_fire(obj/structure/overmap/target, datum/overmap_ship_weapon/used_ship_weapon, osw_mode, active_burst_size)
+	return
 
-/obj/structure/overmap/proc/hardpoint_fire(obj/structure/overmap/target, fireMode)
-	if(istype(src, /obj/structure/overmap/small_craft))
-		var/obj/structure/overmap/small_craft/F = src
-		for(var/slot in F.loadout.equippable_slots)
-			var/obj/item/fighter_component/weapon = F.loadout.hardpoint_slots[slot]
-			//Look for any "primary" hardpoints, be those guns or utility slots
-			if(!weapon || weapon.fire_mode != fireMode)
-				continue
-			var/datum/ship_weapon/SW = weapon_types[weapon.fire_mode]
-			spawn()
-				for(var/I = 0; I < SW.burst_size; I++)
-					weapon.fire(target)
-					sleep(1)
-			return TRUE
+/obj/structure/overmap/small_craft/hardpoint_fire(obj/structure/overmap/target, datum/overmap_ship_weapon/used_ship_weapon, osw_mode, active_burst_size)
+	var/obj/item/fighter_component/weapon
+	switch(osw_mode)
+		if(OSW_FIGHTER_MAIN_WEAPON)
+			weapon = loadout.get_slot(HARDPOINT_SLOT_PRIMARY)
+			if(!weapon)
+				weapon = loadout.get_slot(HARDPOINT_SLOT_UTILITY_PRIMARY)
+		if(OSW_FIGHTER_SECONDARY_WEAPON)
+			weapon = loadout.get_slot(HARDPOINT_SLOT_SECONDARY)
+			if(!weapon)
+				weapon = loadout.get_slot(HARDPOINT_SLOT_UTILITY_SECONDARY)
+		else
+			stack_trace("HEY hardpoint_fire is being called with an invalid mode ([osw_mode])")
+	if(weapon && istype(weapon))
+		var/list/response = list()
+		for(var/iter = 1;iter<=active_burst_size;iter++)
+			var/fire_response = weapon.fire(target, used_ship_weapon)
+			if(fire_response)
+				response += fire_response
+		return response
+	return
+
+/obj/structure/overmap/proc/hardpoint_get_ammo(fire_mode)
 	return FALSE
 
-//Burst arg currently unused for this proc.
-/obj/structure/overmap/proc/secondary_fire(obj/structure/overmap/target, ai_aim = FALSE, burst = 1)
-	hardpoint_fire(target, FIRE_MODE_TORPEDO)
+/obj/structure/overmap/small_craft/hardpoint_get_ammo(fire_mode)
+	var/obj/item/fighter_component/weapon
+	switch(fire_mode)
+		if(OSW_FIGHTER_MAIN_WEAPON)
+			weapon = loadout.get_slot(HARDPOINT_SLOT_PRIMARY)
+			if(!weapon)
+				weapon = loadout.get_slot(HARDPOINT_SLOT_UTILITY_PRIMARY)
+		if(OSW_FIGHTER_SECONDARY_WEAPON)
+			weapon = loadout.get_slot(HARDPOINT_SLOT_SECONDARY)
+			if(!weapon)
+				weapon = loadout.get_slot(HARDPOINT_SLOT_UTILITY_SECONDARY)
+		else
+			stack_trace("HEY hardpoint_fire is being called with an invalid mode ([fire_mode])")
+	if(weapon && istype(weapon))
+		return weapon.get_ammo()
+
+/obj/structure/overmap/proc/hardpoint_get_max_ammo(fire_mode)
+	return FALSE
+
+/obj/structure/overmap/small_craft/hardpoint_get_max_ammo(fire_mode)
+	var/obj/item/fighter_component/weapon
+	switch(fire_mode)
+		if(OSW_FIGHTER_MAIN_WEAPON)
+			weapon = loadout.get_slot(HARDPOINT_SLOT_PRIMARY)
+			if(!weapon)
+				weapon = loadout.get_slot(HARDPOINT_SLOT_UTILITY_PRIMARY)
+		if(OSW_FIGHTER_SECONDARY_WEAPON)
+			weapon = loadout.get_slot(HARDPOINT_SLOT_SECONDARY)
+			if(!weapon)
+				weapon = loadout.get_slot(HARDPOINT_SLOT_UTILITY_SECONDARY)
+		else
+			stack_trace("HEY hardpoint_fire is being called with an invalid mode ([fire_mode])")
+	if(weapon && istype(weapon))
+		return weapon.get_max_ammo()
 
 /obj/item/fighter_component/primary/load(obj/structure/overmap/target, atom/movable/AM)
 	if(!istype(AM, accepted_ammo))
@@ -1525,7 +1713,7 @@ Utility modules can be either one of these types, just ensure you set its slot t
 	playsound(target, 'nsv13/sound/effects/ship/mac_load.ogg', 100, 1)
 	return TRUE
 
-/obj/item/fighter_component/primary/fire(obj/structure/overmap/target)
+/obj/item/fighter_component/primary/fire(obj/structure/overmap/target, datum/overmap_ship_weapon/linked_weapon)
 	var/obj/structure/overmap/small_craft/F = loc
 	if(!istype(F))
 		return FALSE
@@ -1533,23 +1721,19 @@ Utility modules can be either one of these types, just ensure you set its slot t
 		F.relay('sound/weapons/gun_dry_fire.ogg')
 		return FALSE
 	var/obj/item/ammo_casing/chambered = ammo[ammo.len]
-	var/datum/ship_weapon/SW = F.weapon_types[fire_mode]
-	SW.default_projectile_type = chambered.projectile_type
-	SW.fire_fx_only(target)
+	. = chambered.projectile_type
 	ammo -= chambered
 	qdel(chambered)
-	return TRUE
 
 /obj/item/fighter_component/primary/on_install(obj/structure/overmap/target)
 	. = ..()
-	if(!fire_mode)
+	if(!fighter_fire_mode)
 		return FALSE
-	var/datum/ship_weapon/SW = target.weapon_types[fire_mode]
-	SW.overmap_firing_sounds = overmap_firing_sounds
-	SW.overmap_select_sound = overmap_select_sound
-	SW.burst_size = burst_size
-	SW.fire_delay = fire_delay
-	SW.allowed_roles = allowed_roles
+	var/datum/overmap_ship_weapon/osw = target.overmap_weapon_datums[fighter_fire_mode]
+	osw.overmap_firing_sounds = overmap_firing_sounds
+	osw.overmap_select_sound = overmap_select_sound
+	osw.burst_size = burst_size
+	osw.fire_delay = fire_delay
 
 /obj/item/fighter_component/primary/remove_from(obj/structure/overmap/target)
 	. = ..()
@@ -1573,10 +1757,54 @@ Utility modules can be either one of these types, just ensure you set its slot t
 	burst_size = 3
 	fire_delay = 0.5 SECONDS
 
+/obj/item/fighter_component/primary/laser
+	name = "Stinger Class Phaser Cannon"
+	icon_state = "lasercannon"
+	weight = 3 //it's a laser. it's light, but the gun is fuckhueg
+	accepted_ammo = null
+	overmap_select_sound = 'nsv13/sound/effects/ship/phaser_adjust.ogg'
+	overmap_firing_sounds = list('nsv13/sound/effects/ship/burst_phaser.ogg', 'nsv13/sound/effects/ship/burst_phaser2.ogg')
+	burst_size = 3
+	fire_delay = 10 SECONDS
+	var/projectile = /obj/item/projectile/beam/laser/phaser
+	var/charge_to_fire = 2000   // this is probably not final. needs to be a good balance between having an actual mainship weapon on a fighter, and firing one shot every minute because one shot depletes your entire battery
+
+/obj/item/fighter_component/primary/laser/get_ammo()
+	var/obj/structure/overmap/small_craft/F = loc
+	if(!istype(F))
+		return FALSE
+	var/obj/item/fighter_component/battery/B = F.loadout.get_slot(HARDPOINT_SLOT_BATTERY)
+	if(!istype(B))
+		return 0
+	return round(B.charge/charge_to_fire)
+
+/obj/item/fighter_component/primary/laser/get_max_ammo()
+	var/obj/structure/overmap/small_craft/F = loc
+	if(!istype(F))
+		return FALSE
+	var/obj/item/fighter_component/battery/B = F.loadout.get_slot(HARDPOINT_SLOT_BATTERY)
+	if(!istype(B))
+		return 0
+	return round(B.maxcharge/charge_to_fire)
+
+/obj/item/fighter_component/primary/laser/fire(obj/structure/overmap/target, datum/overmap_ship_weapon/linked_weapon)
+	var/obj/structure/overmap/small_craft/F = loc
+	if(!istype(F))
+		return FALSE
+	var/obj/item/fighter_component/battery/B = F.loadout.get_slot(HARDPOINT_SLOT_BATTERY)
+
+	if(B.charge < charge_to_fire)
+		F.relay('sound/weapons/gun_dry_fire.ogg')
+		return FALSE
+
+	B.charge -= charge_to_fire
+	. = projectile
+
+
 /obj/item/fighter_component/secondary
-	name = "Fuck you"
+	name = "secondary weapon"
 	slot = HARDPOINT_SLOT_SECONDARY
-	fire_mode = FIRE_MODE_TORPEDO
+	fighter_fire_mode = OSW_FIGHTER_SECONDARY_WEAPON
 	var/overmap_firing_sounds = list(
 		'nsv13/sound/effects/ship/torpedo.ogg',
 		'nsv13/sound/effects/ship/freespace2/m_shrike.wav',
@@ -1589,7 +1817,6 @@ Utility modules can be either one of these types, just ensure you set its slot t
 	var/max_ammo = 5
 	var/burst_size = 1 //Cluster torps...UNLESS?
 	var/fire_delay = 0.25 SECONDS
-	var/allowed_roles = OVERMAP_USER_ROLE_GUNNER
 	var/bypass_safety = FALSE
 
 /obj/item/fighter_component/secondary/dump_contents()
@@ -1607,14 +1834,13 @@ Utility modules can be either one of these types, just ensure you set its slot t
 
 /obj/item/fighter_component/secondary/on_install(obj/structure/overmap/target)
 	. = ..()
-	if(!fire_mode)
+	if(!fighter_fire_mode)
 		return FALSE
-	var/datum/ship_weapon/SW = target.weapon_types[fire_mode]
-	SW.overmap_firing_sounds = overmap_firing_sounds
-	SW.overmap_select_sound = overmap_select_sound
-	SW.burst_size = burst_size
-	SW.fire_delay = fire_delay
-	SW.allowed_roles = allowed_roles
+	var/datum/overmap_ship_weapon/osw = target.overmap_weapon_datums[fighter_fire_mode]
+	osw.overmap_firing_sounds = overmap_firing_sounds
+	osw.overmap_select_sound = overmap_select_sound
+	osw.burst_size = burst_size
+	osw.fire_delay = fire_delay
 
 /obj/item/fighter_component/secondary/remove_from(obj/structure/overmap/target)
 	. = ..()
@@ -1687,45 +1913,37 @@ Utility modules can be either one of these types, just ensure you set its slot t
 	playsound(target, 'nsv13/sound/effects/ship/mac_load.ogg', 100, 1)
 	return TRUE
 
-/obj/item/fighter_component/secondary/ordnance_launcher/fire(obj/structure/overmap/target)
+/obj/item/fighter_component/secondary/ordnance_launcher/fire(obj/structure/overmap/target, datum/overmap_ship_weapon/linked_weapon)
 	var/obj/structure/overmap/small_craft/F = loc
 	if(!istype(F))
 		return FALSE
 	if(!ammo.len)
 		F.relay('sound/weapons/gun_dry_fire.ogg')
 		return FALSE
-	var/proj_type = null //If this is true, we've got a launcher shipside that's been able to fire.
-	var/proj_speed = 1
 	var/obj/item/ship_weapon/ammunition/americagobrr = pick_n_take(ammo)
-	proj_type = americagobrr.projectile_type
-	proj_speed = istype(americagobrr.projectile_type, /obj/item/projectile/guided_munition/missile) ? 5 : 1
+	. = americagobrr.projectile_type //Pass torp back towards datum.
 	qdel(americagobrr)
-	if(proj_type)
-		var/sound/chosen = pick('nsv13/sound/effects/ship/torpedo.ogg','nsv13/sound/effects/ship/freespace2/m_shrike.wav','nsv13/sound/effects/ship/freespace2/m_stiletto.wav','nsv13/sound/effects/ship/freespace2/m_tsunami.wav','nsv13/sound/effects/ship/freespace2/m_wasp.wav')
-		F.relay_to_nearby(chosen)
-		F.fire_projectile(proj_type, target, speed=proj_speed, lateral = FALSE)
-	return TRUE
 
 //Utility modules.
 
 /obj/item/fighter_component/primary/utility
 	name = "No :)"
 	slot = HARDPOINT_SLOT_UTILITY_PRIMARY
-	allowed_roles = OVERMAP_USER_ROLE_PILOT | OVERMAP_USER_ROLE_GUNNER
 
-/obj/item/fighter_component/primary/utility/fire(obj/structure/overmap/target)
+/obj/item/fighter_component/primary/utility/fire(obj/structure/overmap/target, datum/overmap_ship_weapon/linked_weapon)
 	return FALSE
 
 /obj/item/fighter_component/secondary/utility
 	name = "Utility Module"
 	slot = HARDPOINT_SLOT_UTILITY_SECONDARY
 	power_usage = 200
-	allowed_roles = OVERMAP_USER_ROLE_PILOT | OVERMAP_USER_ROLE_GUNNER
 
 /obj/structure/overmap/small_craft/proc/update_visuals()
-	if(canopy)
+	if(canopy && canopy.icon == icon)
 		cut_overlay(canopy)
 	else
+		if(canopy)
+			cut_overlay(canopy)
 		canopy = mutable_appearance(icon = icon, icon_state = "canopy_missing")
 	var/obj/item/fighter_component/canopy/C = loadout?.get_slot(HARDPOINT_SLOT_CANOPY)
 	if(QDELETED(C))

@@ -8,7 +8,7 @@
 	charge_per_shot = 7.5e+7 //75 MW to fire once.
 	max_charge = 7.5e+7 //This thing chews through power.
 	power_modifier_cap = 3 //Can go up to 225 MW for a oneshot instadeath beam.
-	energy_weapon_type = /datum/ship_weapon/bsa
+	weapon_datum_type = /datum/overmap_ship_weapon/bsa
 	obj_integrity = 2000
 	max_integrity = 2000
 
@@ -20,7 +20,6 @@
 	appearance_flags = NONE //Removes default TILE_BOUND
 	dir = EAST //Default.
 	var/id = null
-	fire_mode = FIRE_MODE_RAILGUN
 	var/built = FALSE //Station goal fuckery
 	//circuit =
 
@@ -109,7 +108,7 @@
 		if("power")
 			cannon.power_modifier = value
 		if("activeToggle")
-			cannon.active = !cannon.active
+			cannon.toggle_active()
 	return
 
 
@@ -185,9 +184,28 @@
 	point.Beam(turf_target, icon_state = "bsa_beam", time = 50, maxdistance = world.maxx) //ZZZAP
 	new /obj/effect/temp_visual/bsa_splash(point, dir)
 	//Recharging...
-	get_overmap()?.relay_to_nearby(weapon_type.overmap_select_sound)
-
-	if(blocker)
+	linked.relay_to_nearby(linked_overmap_ship_weapon.overmap_select_sound)
+	if(blocker) //We hit something on the ship
+		var/turf/location = get_turf(blocker)
+		var/admin_message = "The ship BSA has hit [blocker] at [ADMIN_VERBOSEJMP(location)]!"
+		var/log_message = "The ship BSA has hit [blocker] at [AREACOORD(location)]!"
+		var/firer = linked.pilot //Fired by the pilot
+		if(!firer)
+			firer = src
+			admin_message += " BSA fired by [firer]!"
+		else
+			admin_message += " BSA fired by [ADMIN_LOOKUPFLW(firer)]!"
+		if(istype(blocker, /obj/machinery/the_singularitygen)) //What did you do
+			var/evilperson = get_mob_by_ckey(blocker.fingerprintslast)
+			GLOB.bombers += evilperson
+			admin_message += " [blocker] was last touched by [ADMIN_LOOKUPFLW(evilperson)]!"
+			log_message += " [blocker] was last touched by [key_name_admin(evilperson)]!"
+			new /obj/anomaly/singularity(location, 2500)
+			var/turf/overmaplocation = get_turf(linked)
+			if(overmaplocation)
+				new /obj/effect/overmap_anomaly/singularity(overmaplocation, linked.current_system)
+		message_admins(admin_message)
+		log_game(log_message)
 		explosion(blocker, GLOB.MAX_EX_DEVESTATION_RANGE, GLOB.MAX_EX_HEAVY_RANGE, GLOB.MAX_EX_LIGHT_RANGE, GLOB.MAX_EX_FLASH_RANGE)
 	else
 		. = ..() //Then actually fire it.
@@ -205,6 +223,7 @@
 	impact_type = /obj/effect/projectile/impact/bsa
 	movement_type = FLYING
 	projectile_piercing = ALL
+	relay_projectile_type = /obj/item/projectile/beam/laser/heavylaser/bsa/relayed
 
 /obj/effect/projectile/muzzle/bsa
 	alpha = 0
@@ -216,3 +235,13 @@
 /obj/effect/projectile/impact/bsa
 	name = "bsa"
 	icon_state = "bsa_impact"
+
+/obj/item/projectile/beam/laser/heavylaser/bsa/relayed
+	projectile_piercing = PASSGLASS|PASSGRILLE|PASSTABLE
+
+/obj/item/projectile/beam/laser/heavylaser/bsa/relayed/on_hit(atom/target, blocked)
+	. = ..()
+	if(isliving(target))
+		var/mob/living/goodbye = target
+		goodbye.dust(TRUE, FALSE)
+	explosion(get_turf(target), 6, 8, 9, 12, ignorecap = TRUE, flame_range = 6) //I have to keep myself from letting it just truncate ships because thats a bit annoying to fix for the receiving side, even if accurate to appearance.

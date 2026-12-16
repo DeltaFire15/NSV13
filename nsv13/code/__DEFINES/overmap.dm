@@ -1,42 +1,6 @@
-//Weapon modes
-
-#define FIRE_MODE_ANTI_AIR 1
-#define FIRE_MODE_TORPEDO 2
-
-//Revision 2.
-#define FIRE_MODE_AMS_LASER 3 // Laser AMS should be fired before expensive missiles are fired, so this is prioritized first
-#define FIRE_MODE_AMS 4 //You don't get to physically fire this one.
-#define FIRE_MODE_MAC 5
-#define FIRE_MODE_RAILGUN 6
-#define FIRE_MODE_GAUSS 7
-#define FIRE_MODE_PDC 8
-#define FIRE_MODE_BROADSIDE 9
-#define FIRE_MODE_PHORON 10
-
 //Base Armor Values
 
 #define OM_ARMOR list("melee" = 100, "bullet" = 100, "laser" = 100, "energy" = 100, "bomb" = 80, "bio" = 100, "rad" = 100, "acid" = 100, "stamina" = 100)
-
-//Deprecated / legacy weapons.
-
-
-#define FIRE_MODE_FLAK 11
-#define FIRE_MODE_MISSILE 12
-#define FIRE_MODE_FIGHTER_SLOT_ONE 13
-#define FIRE_MODE_FIGHTER_SLOT_TWO 14
-
-//Special cases
-
-#define FIRE_MODE_RED_LASER 15
-#define FIRE_MODE_LASER_PD 16
-#define FIRE_MODE_BLUE_LASER 17
-#define FIRE_MODE_HYBRID_RAIL 18
-
-#define MAX_POSSIBLE_FIREMODE 18 //This should relate to the maximum number of weapons a ship can ever have. Keep this up to date please!
-
-//Weapon classes for AIs
-#define WEAPON_CLASS_LIGHT 1
-#define WEAPON_CLASS_HEAVY 2
 
 // AMS targeting modes for STS
 #define AMS_LOCKED_TARGETS "Locked Targets"
@@ -108,14 +72,41 @@ GLOBAL_LIST_INIT(overmap_impact_sounds, list('nsv13/sound/effects/ship/freespace
 //Ship mass
 #define MASS_TINY 1 //1 Player - Fighters
 #define MASS_SMALL 2 //2-5 Players - FoB/Mining Ship
+#define MASS_MEDIUM_SMALL 2.5 //10-20 Players - Small Solgov Capital Ships
 #define MASS_MEDIUM 3 //10-20 Players - Small Capital Ships
 #define MASS_MEDIUM_LARGE 5 //10-20 Players - Small Capital Ships
 #define MASS_LARGE 7 //20-40 Players - Medium Capital Ships
 #define MASS_TITAN 150 //40+ Players - Large Capital Ships
 #define MASS_IMMOBILE 200 //Things that should not be moving. See: stations
 
+//Collision stuff
+#define OVERMAP_COLLISION_COOLDOWN 1 SECONDS //! Cooldown between collisions.
+#define OVERMAP_COLLISION_MAGNIFIER 4 //! All collision damage big enough to go into the damage calculation itself is multiplied by this.
+#define HAMMERHEAD_COLLISION_GUARD_ANGLE 55 //! Angle that determines maximum variance of collision angle to ship angle to count as "head" impact.
+
 //Fun tools
 #define SHIELD_NOEFFECT 0 //!Shield failed to absorb hit.
 #define SHIELD_ABSORB 1 //!Shield absorbed hit.
 #define SHIELD_FORCE_DEFLECT 2 //!Shield absorbed hit and is redirecting projectile with slightly turned vector.
 #define SHIELD_FORCE_REFLECT 3 //!Shield absorbed hit and is redirecting projectile in reverse direction.
+
+//Emergency FTL stuff.
+
+#define EMERGENCY_FTL_RANGE 120 //! Range of Emergency FTL jump (uncontrolled)
+#define EMERGENCY_FTL_COOLDOWN 35 MINUTES //!Cooldown of FTL drives between emergency jumps.
+
+//Interior instancing comsig, aka cursed things.
+#define COMSIG_INTERIOR_DONE_LOADING "interior_done_loading"
+
+#define COMSIG_STOPPED_PILOTING "stopped_piloting" //! Sent when someone stops piloting any overmap. Signal target is the user.
+
+//Defines for what type of ammo AI weapons use.
+#define OSW_AMMO_LIGHT 1		//! Weapon uses light ammo.
+#define OSW_AMMO_HEAVY 2		//! Weapon uses heavy ammo.
+#define OSW_AMMO_MISSILE 3		//! Weapon uses missiles.
+#define OSW_AMMO_TORPEDO 4		//! Weapon uses torpedoes.
+#define OSW_AMMO_FREE 5			//! This is free to fire, and available ammo is handled as infinite
+
+//Fighter FIre Modes
+#define OSW_FIGHTER_MAIN_WEAPON 1		//!This is a primary weapon.
+#define OSW_FIGHTER_SECONDARY_WEAPON 2	//!This is a secondary weapon.

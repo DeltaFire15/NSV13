@@ -20,14 +20,25 @@ GLOBAL_LIST_EMPTY(knpcs)
 	var/obj/effect/landmark/patrol_node/last_node = null //What was the last patrol node we visited?
 	var/stealing_id = FALSE
 	var/next_internals_attempt = 0
-	var/static/list/climbable = typecacheof(list(/obj/structure/table, /obj/structure/railing)) // climbable structures
+	var/static/list/climbable = typecacheof(list(
+		/obj/structure/table,
+		/obj/structure/railing,
+		/obj/structure/peacekeeper_barricade,
+		/obj/item/ship_weapon/ammunition
+		)) // climbable things
 	var/pathfind_timeout = 0 //If pathfinding fails, it is püt in timeout for a while to avoid spamming the server with pathfinding calls.
 	var/timeout_stacks = 0 //Consecutive pathfind fails add additional delay stacks to further counteract the effects of knpcs in unreachable locations.
+	///Time since when we have been disabled.
+	var/failsafe_timer = 0
+	///Each knpc has their own level of restraint before deciding to take desperate measures, but this is the base value.
+	var/failsafe_trust = 3 SECONDS
+	///This determines the maximum variance freom the base value of a particular knpc. Modifies upwards only.
+	var/failsafe_trust_variance = 3 SECONDS
 
 /mob/living/carbon/human/ai_boarder
 	faction = list("Neutral")
-	var/move_delay = 4 //How quickly do the boys travel?
-	var/action_delay = 6 //How long we delay between actions
+	var/move_delay = 4  //How quickly do the boys travel?
+	var/action_delay = 9 //How long we delay between actions
 	var/knpc_traits = KNPC_IS_DODGER | KNPC_IS_MERCIFUL | KNPC_IS_AREA_SPECIFIC
 	var/difficulty_override = FALSE //Whether to ignore overmap difficulty or not
 	var/list/outfit = list (
@@ -56,6 +67,7 @@ GLOBAL_LIST_EMPTY(knpcs)
 /datum/component/knpc/Initialize()
 	if(!iscarbon(parent))
 		return COMPONENT_INCOMPATIBLE
+	failsafe_trust = rand(failsafe_trust, (failsafe_trust + failsafe_trust_variance))
 	if(!ai_goals)
 		for(var/gtype in subtypesof(/datum/ai_goal/human))
 			LAZYADD(ai_goals, new gtype)
@@ -143,6 +155,8 @@ GLOBAL_LIST_EMPTY(knpcs)
 	if(length(path) > 1)
 		var/turf/next_turf = get_step_towards(H, path[1])
 		var/turf/this_turf = get_turf(H)
+		var/move_dir = get_dir(this_turf, next_turf)
+		var/reverse_dir = get_dir(next_turf, this_turf)
 		//Walk when you see a wet floor
 		if(next_turf.GetComponent(/datum/component/wet_floor))
 			H.m_intent = MOVE_INTENT_WALK
@@ -150,32 +164,53 @@ GLOBAL_LIST_EMPTY(knpcs)
 			H.m_intent = MOVE_INTENT_RUN
 
 		for(var/obj/machinery/door/firedoor/blocking_firelock in next_turf)
-			if((blocking_firelock.flags_1 & ON_BORDER_1) && !(blocking_firelock.dir in dir_to_cardinal_dirs(get_dir(next_turf, this_turf))))
+			if((blocking_firelock.flags_1 & ON_BORDER_1) && !(blocking_firelock.dir in dir_to_cardinal_dirs(reverse_dir))) //Here, only firelocks on the border matter since fulltile firelocks let you exit.
 				continue
-			if(!blocking_firelock.density || blocking_firelock.operating)
+			if(!blocking_firelock.density || blocking_firelock.powered())
 				continue
-			if(blocking_firelock.welded)
+			if((blocking_firelock.welded))
 				break	//If at least one firedoor in our way is welded shut, welp!
 			blocking_firelock.open()	//Open one firelock per tile per try.
 			break
 		for(var/obj/machinery/door/firedoor/blocking_firelock in this_turf)
-			if(!((blocking_firelock.flags_1 & ON_BORDER_1) && (blocking_firelock.dir in dir_to_cardinal_dirs(get_dir(this_turf, next_turf))))) //Here, only firelocks on the border matter since fulltile firelocks let you exit.
+			if(!((blocking_firelock.flags_1 & ON_BORDER_1) && (blocking_firelock.dir in dir_to_cardinal_dirs(move_dir))))
 				continue
-			if(!blocking_firelock.density || blocking_firelock.operating)
+			if(!blocking_firelock.density || blocking_firelock.powered())
 				continue
 			if(blocking_firelock.welded)
 				break	//If at least one firedoor in our way is welded shut, welp!
 			blocking_firelock.open()	//Open one firelock per tile per try.
 			break
 		for(var/obj/structure/possible_barrier in next_turf) //If we're stuck
-			if(!climbable.Find(possible_barrier.type))
+			if(!climbable[possible_barrier.type])
 				continue
-			H.forceMove(next_turf)
-			H.visible_message("<span class='warning'>[H] climbs onto [possible_barrier]!</span>")
-			H.Stun(2 SECONDS) //Table.
+			if(possible_barrier.dir == reverse_dir || istype(possible_barrier, /obj/structure/table))
+				var/obj/item/dropped_it
+				if(H.get_active_held_item())
+					dropped_it = H.get_active_held_item()
+				possible_barrier.climb_structure(H)
+				if(dropped_it) //Don't forget to pick up your stuff
+					H.put_in_hands(dropped_it, forced=TRUE)
+			else
+				continue
 			if(get_turf(H) == path[1])
 				increment_path()
-			return TRUE
+				return TRUE
+		for(var/obj/structure/possible_barrier in this_turf)
+			if(!climbable[possible_barrier.type])
+				continue
+			if(possible_barrier.dir == move_dir || istype(possible_barrier, /obj/structure/table))
+				var/obj/item/dropped_it
+				if(H.get_active_held_item())
+					dropped_it = H.get_active_held_item()
+				possible_barrier.climb_structure(H)
+				if(dropped_it) //Don't forget to pick up your stuff
+					H.put_in_hands(dropped_it, forced=TRUE)
+			else
+				continue
+			if(get_turf(H) == path[1])
+				increment_path()
+				return TRUE
 		step_towards(H, path[1])
 		if(get_turf(H) == path[1]) //Successful move
 			increment_path()
@@ -245,16 +280,17 @@ GLOBAL_LIST_EMPTY(knpcs)
 	var/mob/living/carbon/human/ai_boarder/H = parent
 	if(H.stat == DEAD)
 		return PROCESS_KILL
-	if(!H.can_resist())
-		if(H.incapacitated()) //In crit or something....
-			return
 	if(world.time >= next_action)
 		next_action = world.time + H.action_delay
 		pick_goal()
 		current_goal?.action(src)
+	if(!H.can_resist())
+		if(H.incapacitated()) //In crit or something....
+			return
 	if(length(path))
 		next_path_step()
 	else //They should always be pathing somewhere...
+		next_path_step()
 		dest = null
 		tries = 0
 		path = list()
@@ -298,7 +334,7 @@ of a specific action goes up, to encourage skynet to go for that one instead.
 	var/list/guessed_objects = view(HA.guess_range, HA.parent)
 	for(var/mob/living/M in guessed_objects)
 		//Invis is a no go. Non-human, -cyborg or -hostile mobs are ignored.
-		if(M.invisibility >= INVISIBILITY_ABSTRACT || M.alpha <= 0 || (!ishuman(M) && !iscyborg(M) && !ishostile(M)))
+		if(M.invisibility >= INVISIBILITY_ABSTRACT || M.alpha <= 0 || (!ishuman(M) && !iscyborg(M))) //Removed && !ishostile(M) temporarily because of Sgt. Araneus
 			continue
 		// Dead mobs are ignored.
 		if(CHECK_BITFIELD(H.knpc_traits, KNPC_IS_MERCIFUL) && M.stat >= UNCONSCIOUS)
@@ -311,21 +347,22 @@ of a specific action goes up, to encourage skynet to go for that one instead.
 			continue
 		. += M
 	//Check for nearby mechas....
-	if(length(GLOB.mechas_list))
-		for(var/obj/mecha/OM as() in GLOB.mechas_list)
-			if(OM.z != H.z)
-				continue
-			if(get_dist(H, OM) > HA.view_range || !can_see(H, OM, HA.view_range))
-				continue
-			if(OM.occupant && !H.faction_check_mob(OM.occupant))
-				. += OM.occupant
+	for(var/obj/mecha/OM in guessed_objects)
+		if(!ismecha(OM))
+			continue
+		if(OM.z != H.z)
+			continue
+		if(get_dist(H, OM) > HA.view_range || !can_see(H, OM, HA.view_range))
+			continue
+		if(OM.occupant && !H.faction_check_mob(OM.occupant))
+			. += OM
 	for(var/obj/structure/overmap/OM as() in GLOB.overmap_objects) //Has to go through global objects due to happening on a ship's z level.
 		if(OM.z != H.z)
 			continue
 		if(get_dist(H, OM) > HA.view_range || !can_see(H, OM, HA.view_range))
 			continue
 		if(OM.pilot && !H.faction_check_mob(OM.pilot))
-			. += OM.pilot
+			. += OM
 
 ///What happens when this action is selected? You'll override this and check_score mostly.
 /datum/ai_goal/human/action(datum/component/knpc/HA)
@@ -353,13 +390,14 @@ This is to account for sec Ju-Jitsuing boarding commandos.
 	if(!..())
 		return 0
 	var/mob/living/carbon/human/H = HA.parent
-	var/obj/item/gun/G = H.get_active_held_item()
+	var/obj/A = H.get_active_held_item()
+	var/obj/B = H.get_inactive_held_item() //check your other hand, just in case.
 	//We already have a gun
-	if(G && istype(G))
+	if((A && istype(A, /obj/item/gun)) || (B && istype(B, /obj/item/gun)))
 		return 0
-	var/obj/item/gun/G_New = locate(/obj/item/gun) in oview(HA.view_range, H)
-	if(G_New && gun_suitable(H, G_New))
-		return AI_SCORE_CRITICAL //There is a gun really obviously in the open....
+	for(var/obj/item/gun/G in view(HA.view_range, H))
+		if(gun_suitable(H, G))
+			return AI_SCORE_CRITICAL //There is a gun really obviously in the open....
 	return score
 
 /datum/ai_goal/human/proc/CheckFriendlyFire(mob/living/us, mob/living/them)
@@ -376,7 +414,16 @@ This is to account for sec Ju-Jitsuing boarding commandos.
 	var/mob/living/carbon/human/H = HA.parent
 	var/obj/item/storage/S = H.back
 	var/obj/item/gun/target_item = null
-	//Okay first off, is the gun already on our person?
+	//We must have lost our gun somehow, get it from the floor if we simply dropped it.
+	if(istype(H.loc, /turf))
+		var/turf/T = H.loc
+		for(var/obj/item/gun/G in T.contents)
+			if(gun_suitable(H, G))
+				target_item = G
+				break
+		if(target_item && H.put_in_hands(target_item))
+			return TRUE
+	//Otherwise, is there a gun already on our person?
 	if(S)
 		var/list/expanded_contents = S.contents + H.contents
 		target_item = locate(/obj/item/gun) in expanded_contents
@@ -386,7 +433,7 @@ This is to account for sec Ju-Jitsuing boarding commandos.
 			target_item.forceMove(get_turf(H)) //Put it on the floor so they can grab it
 			if(H.put_in_hands(target_item))
 				return TRUE //We're done!
-	//Now we run the more expensive check to find a gun laying on the ground.
+	//Now we run the more expensive check to find a gun farther away.
 	var/best_distance = world.maxx
 	for(var/obj/O in oview(HA.view_range, H))
 		var/dist = get_dist(O, H)
@@ -447,34 +494,33 @@ This is to account for sec Ju-Jitsuing boarding commandos.
 		if(E.selfcharge) //Okay good, it self charges we can just wait.
 			return TRUE
 		else //Discard it, we're not gonna teach them to use rechargers yet.
-			E.forceMove(get_turf(H))
+			H.dropItemToGround(E)
 		return FALSE
 	if(istype(gun, /obj/item/gun/ballistic))
 		var/obj/item/gun/ballistic/B = gun
 		if(istype(B.mag_type, /obj/item/ammo_box/magazine/internal))
 			//Not dealing with this. They'll just ditch the revolver when they're done with it.
-			B.forceMove(get_turf(H))
+			H.dropItemToGround(B)
 			return FALSE
-		///message_admins("Issa gun")
-		var/obj/item/storage/S = H.back
+		var/obj/item/storage/backpack = H.back
 		//Okay first off, is the gun already on our person?
 		var/list/expanded_contents = H.contents
-		if(S)
-			expanded_contents = S.contents + H.contents
+		if(backpack)
+			expanded_contents = backpack.contents + H.contents
 		var/obj/item/ammo_box/magazine/target_mag = locate(B.mag_type) in expanded_contents
-		//message_admins("Found [target_mag]")
 		if(target_mag)
 			//Dump that old mag
 			H.put_in_inactive_hand(target_mag)
-			B?.magazine?.forceMove(get_turf(H))
-			B.attackby(target_mag, H)
+			B.eject_magazine(H, FALSE, target_mag) //Tacticool reloads
+			H.dropItemToGround(H.get_inactive_held_item()) //We don't need that magazine anymore
 			B.attack_self(H) //Rack the bolt.
 		else
-			if(!S)
-				gun.forceMove(get_turf(H))
+			if(!backpack)
+				H.dropItemToGround(B)
 				return FALSE
-			gun.forceMove(S)
-
+			backpack.melee_attack_chain(src, B)
+			if(H.is_holding(B)) //No space in the backpack, this is useless to us so drop it
+				H.dropItemToGround(B)
 
 /datum/ai_goal/human/engage_targets/action(datum/component/knpc/HA)
 	if(!can_action(HA))
@@ -532,49 +578,55 @@ This is to account for sec Ju-Jitsuing boarding commandos.
 			A.afterattack(target, H, TRUE)
 
 		else
-			H.dna.species.spec_attack_hand(H, target)
-			if(target.incapacitated())
-				//I know kung-fu.
+			//Stop them from trying to knee a mech in the stomach
+			if(iscarbon(target))
+				H.dna.species.spec_attack_hand(H, target)
+				if(target.incapacitated())
+					//I know kung-fu.
 
-				var/obj/item/card/id/their_id = target.get_idcard()
-				if(their_id && !HA.stealing_id)
-					H.visible_message("<span class='warning'>[H] starts to take [their_id] from [target]!</span>")
-					HA.stealing_id = TRUE
-					addtimer(CALLBACK(HA, TYPE_PROC_REF(/datum/component/knpc, steal_id), their_id), 5 SECONDS)
+					var/obj/item/card/id/their_id = target.get_idcard()
+					if(their_id && !HA.stealing_id)
+						H.visible_message("<span class='warning'>[H] starts to take [their_id] from [target]!</span>")
+						HA.stealing_id = TRUE
+						addtimer(CALLBACK(HA, TYPE_PROC_REF(/datum/component/knpc, steal_id), their_id), 5 SECONDS)
 
-				if(istype(H) && CHECK_BITFIELD(H.knpc_traits, KNPC_IS_MARTIAL_ARTIST))
-					switch(rand(0, 2))
-						//Throw!
-						if(0)
-							H.start_pulling(target, supress_message = FALSE)
-							H.setGrabState(GRAB_AGGRESSIVE)
-							H.visible_message("<span class='warning'>[H] judo throws [target]!</span>")
-							playsound(get_turf(target), 'nsv13/sound/effects/judo_throw.ogg', 100, TRUE)
-							target.shake_animation(10)
-							target.throw_at(get_turf(get_step(H, pick(GLOB.cardinals))), 5, 5)
-						if(1)
-							H.do_attack_animation(target, ATTACK_EFFECT_PUNCH)
-							target.visible_message("<span class='warning'>[H] grabs [target]'s wrist and wrenches it sideways!</span>", \
-											"<span class='userdanger'>[H] grabs your wrist and violently wrenches it to the side!</span>")
-							playsound(get_turf(H), 'sound/weapons/thudswoosh.ogg', 50, 1, -1)
-							target.emote("scream")
-							target.dropItemToGround(target.get_active_held_item())
-							target.apply_damage(5, BRUTE, pick(BODY_ZONE_L_ARM, BODY_ZONE_R_ARM))
-						if(2)
-							H.do_attack_animation(target, ATTACK_EFFECT_KICK)
-							target.visible_message("<span class='warning'>[H] knees [target] in the stomach!</span>", \
-											"<span class='userdanger'>[H] winds you with a knee in the stomach!</span>")
-							target.audible_message("<b>[target]</b> gags!")
-							target.losebreath += 3
+					if(istype(H) && CHECK_BITFIELD(H.knpc_traits, KNPC_IS_MARTIAL_ARTIST))
+						switch(rand(0, 2))
+							//Throw!
+							if(0)
+								H.start_pulling(target, supress_message = FALSE)
+								H.setGrabState(GRAB_AGGRESSIVE)
+								H.visible_message("<span class='warning'>[H] judo throws [target]!</span>")
+								playsound(get_turf(target), 'nsv13/sound/effects/judo_throw.ogg', 100, TRUE)
+								target.shake_animation(10)
+								target.throw_at(get_turf(get_step(H, pick(GLOB.cardinals))), 5, 5)
+							if(1)
+								H.do_attack_animation(target, ATTACK_EFFECT_PUNCH)
+								target.visible_message("<span class='warning'>[H] grabs [target]'s wrist and wrenches it sideways!</span>", \
+												"<span class='userdanger'>[H] grabs your wrist and violently wrenches it to the side!</span>")
+								playsound(get_turf(H), 'sound/weapons/thudswoosh.ogg', 50, 1, -1)
+								target.emote("scream")
+								target.dropItemToGround(target.get_active_held_item())
+								target.apply_damage(5, BRUTE, pick(BODY_ZONE_L_ARM, BODY_ZONE_R_ARM))
+							if(2)
+								H.do_attack_animation(target, ATTACK_EFFECT_KICK)
+								target.visible_message("<span class='warning'>[H] knees [target] in the stomach!</span>", \
+												"<span class='userdanger'>[H] winds you with a knee in the stomach!</span>")
+								target.audible_message("<b>[target]</b> gags!")
+								target.losebreath += 3
 
-				else
-					//So they actually execute the curbstomp.
-					if(dist <= 1)
-						H.forceMove(get_turf(target))
-					H.zone_selected = BODY_ZONE_HEAD
-					//Curbstomp!
-					H.MouseDrop(target)
-					return
+					else
+						//So they actually execute the curbstomp.
+						if(dist <= 1)
+							H.forceMove(get_turf(target))
+						H.zone_selected = BODY_ZONE_HEAD
+						//Curbstomp!
+						H.MouseDrop(target)
+						return
+			else
+				//Used when punching non-carbon targets
+				H.UnarmedAttack(target)
+
 		if(CHECK_BITFIELD(H.knpc_traits, KNPC_IS_DODGER))
 			HA.kite(target)
 
@@ -592,7 +644,7 @@ This is to account for sec Ju-Jitsuing boarding commandos.
 		support_text += text
 	else
 		support_text += pick(H.call_lines)
-	H.say(support_text)
+	H.say(support_text, forced = "knpc AI")
 
 	// Call for other intelligent AIs
 	for(var/datum/component/knpc/HH as() in GLOB.knpcs - HA)
@@ -605,7 +657,7 @@ This is to account for sec Ju-Jitsuing boarding commandos.
 			var/thetext = (other_radio) ? "; " : ""
 			thetext += pick(H.response_lines)
 			HH.pathfind_to(H)
-			other.say(thetext)
+			other.say(thetext, forced = "knpc AI")
 	//Firstly! Call for the simplemobs..
 	for(var/mob/living/simple_animal/hostile/M in oview(HA.view_range, HA.parent))
 		if(H.faction_check_mob(M, TRUE))
@@ -831,6 +883,41 @@ This is to account for sec Ju-Jitsuing boarding commandos.
 		H.put_in_active_hand(P) //Roll Up Your Sleeve
 		P.attack(H, H) //Self Vax
 		P.forceMove(get_turf(H)) //Litter because doing one good thing is enugh for today
+
+//Alternate capture reaction for those with microbombs.
+/datum/ai_goal/human/deny_capture
+	name = "Deny Capture"
+	score = AI_SCORE_SUPERCRITICAL
+	required_ai_flags = NONE
+
+/datum/ai_goal/human/deny_capture/check_score(datum/component/knpc/HA)
+	. = ..()
+	if(!.)
+		return 0
+	var/mob/living/carbon/human/knpc_mob = HA.parent
+	if(!(locate(/datum/action/item_action/explosive_implant) in knpc_mob.actions))
+		return 0
+	if(knpc_mob.handcuffed || knpc_mob.get_num_arms() == 0 || knpc_mob.IsUnconscious() || knpc_mob.IsSleeping() || (knpc_mob.stat && knpc_mob.health <= -20))
+		if(!HA.failsafe_timer)
+			HA.failsafe_timer = world.time
+		else if(world.time - HA.failsafe_timer >= HA.failsafe_trust)
+			return score
+	else
+		HA.failsafe_timer = 0
+	return 0
+
+//Override.
+/datum/ai_goal/human/deny_capture/action(datum/component/knpc/HA)
+	var/mob/living/carbon/human/knpc_mob = HA.parent
+	if(QDELETED(knpc_mob) || knpc_mob.client)
+		return
+	var/datum/action/item_action/explosive_implant/boom_action = (locate() in knpc_mob.actions)
+	if(!boom_action) //Guh?
+		return
+	if(knpc_mob.stat == CONSCIOUS)
+		knpc_mob.say(pick("No retreat, no surrender!", "YOU WILL NEVER TAKE ME ALIVE!!", "TAKE THAT!!"), forced = "knpc AI")
+	boom_action.Trigger()
+
 
 #undef AI_TRAIT_BRAWLER
 #undef AI_TRAIT_SUPPORT
