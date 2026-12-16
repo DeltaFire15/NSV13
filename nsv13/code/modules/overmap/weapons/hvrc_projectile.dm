@@ -44,8 +44,8 @@
     var/fire_success = FALSE
     ///What does this turn into on the overmap?
     var/true_projectile_type = /obj/item/projectile/bullet/hvrc
-    ///What is the turf the overmap gunner's target was on?
-    var/turf/preserved_target_turf
+    ///What is the target that was clicked?
+    var/preserved_target
 
 /obj/item/projectile/bullet/proto_hvrc/Destroy()
     if(!fire_success && !QDELETED(linked_hvrc_core))

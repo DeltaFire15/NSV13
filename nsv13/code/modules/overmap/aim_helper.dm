@@ -29,6 +29,8 @@
 					lastangle = (angle + 90) % 360
 				else
 					lastangle = (angle + 270) % 360
+			/*else if((aimed_weapon.weapon_aim_flags & OSW_FORWARD_AIMING_BEAM)) HVRC-WIP see if I actually need this, I think not since deterministic.
+				lastangle = angle*/
 			else
 				stop_aiming()
 				return
@@ -54,7 +56,7 @@
 		return
 	var/datum/overmap_ship_weapon/aimed_weapon = controlled_weapon_datum[M]
 	if(aimed_weapon)
-		if(aimed_weapon.weapon_aim_flags & (OSW_AIMING_BEAM|OSW_SIDE_AIMING_BEAM))
+		if(aimed_weapon.weapon_aim_flags & (OSW_AIMING_BEAM|OSW_SIDE_AIMING_BEAM|OSW_FORWARD_AIMING_BEAM))
 			aiming_target = object
 			var/real_aim_angle =  overmap_angle(get_center(), location)
 			last_aiming_angle = real_aim_angle
@@ -65,6 +67,8 @@
 					lastangle = (angle + 90) % 360
 				else
 					lastangle = (angle + 270) % 360
+			else if(aimed_weapon.weapon_aim_flags & OSW_FORWARD_AIMING_BEAM)
+				lastangle = angle
 			start_aiming(params, M, aimed_weapon)
 		else
 			autofire_target = object
@@ -85,7 +89,7 @@
 	lastangle = overmap_angle(get_center(), location)
 	var/datum/overmap_ship_weapon/aimed_weapon = controlled_weapon_datum[M]
 	if(aimed_weapon && istype(aimed_weapon))
-		if(aimed_weapon.weapon_aim_flags & (OSW_AIMING_BEAM|OSW_SIDE_AIMING_BEAM))
+		if(aimed_weapon.weapon_aim_flags & (OSW_AIMING_BEAM|OSW_SIDE_AIMING_BEAM|OSW_FORWARD_AIMING_BEAM))
 			fire_weapon(object, M, aimed_weapon)
 
 /obj/structure/overmap
@@ -101,7 +105,7 @@
 	if(!aiming || ai_controlled || !gunner || !controlled_weapon_datum[gunner]) //LL-OSW WIP - if you ever make aiming beams linked to the weapon datum, this has to go too.
 		return
 	var/datum/overmap_ship_weapon/aimed_weapon = controlled_weapon_datum[gunner]
-	if(aimed_weapon.weapon_aim_flags & (OSW_AIMING_BEAM|OSW_SIDE_AIMING_BEAM))
+	if(aimed_weapon.weapon_aim_flags & (OSW_AIMING_BEAM|OSW_SIDE_AIMING_BEAM|OSW_FORWARD_AIMING_BEAM))
 		draw_beam(aimed_weapon = aimed_weapon, force_update = TRUE)
 
 

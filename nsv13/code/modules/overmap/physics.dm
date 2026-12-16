@@ -212,6 +212,9 @@ This proc is to be used when someone gets stuck in an overmap ship, gauss, WHATE
 			else
 				lastangle = (angle + 270) % 360
 			draw_beam(aimed_weapon = aimed_weapon)
+		else if(aimed_weapon.weapon_aim_flags & OSW_FORWARD_AIMING_BEAM)
+			lastangle = angle
+			draw_beam(aimed_weapon = aimed_weapon)
 
 	// calculate drag and shit
 
