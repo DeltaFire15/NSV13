@@ -24,38 +24,48 @@ scream at code
 
 //Hmm lets assume something like 100MW charged as base damage for now.. Rails 5, capacitors 1. Base parts, up to x4 from adv parts. Maybe 2 caps for ship designs?
 //Delta from the future here, oh lord yeah this will require more number crunching than I like.
+
+// == Projectile Effect Scaling defines ==
 #define HVRC_POWER_UNITS_PER_DAMAGE (0.2 MEGA) //0.2 MW / point of damage, for now
+#define HVRC_POWER_UNITS_PER_AP (3 MEGA)	//3MW per point of AP for now..
+#define HVRC_MIN_PEN_POWER (25 MEGA) //25MW to penetrate
 #define HVRC_SPEED_EQUATION(x) (round(CLAMP(12 - (0.837537 * log((0.375504 * x) + 174.207) - 4.32207), 0.1, 12), 0.1)) //Starts at 12 ticks / tile, converges towards 0.1 at ~1GW Aka, this is substracted from the base value. Thank you function equation finder tool.
 #define HVRC_OVERMAP_POWER_PER_RANGE (1 MEGA) //1MW per point of range over its base of 10. Intended to end up pretty high.
 #define HVRC_OVERMAP_MAX_RANGE 255 //Range can't get increases past this. For now. Although.......
 #define HVRC_MIN_POWER_MEDIUM_DAMAGE (10 MEGA) //10MW min charged to be a medium damtype projectile
 #define HVRC_MIN_POWER_HEAVY_DAMAGE (80 MEGA) //80MW min charged to be a heavy projectile
+// ==
 
 //x = (root(2) * root(y) / root(z)) -- x = wanted existance in ticks, y = pixel distance to pass, z = gravity acceleration. Thank you integrals.
 #define HVRC_PARTICLE_TIME_FUNCTION(y, z) (CEILING(((ROOT(1, 2) * ROOT(1, y)) / ROOT(1, z)),1)) //Ratvar ward me from this evil.
 
+// == Rail and Capacity Cap defines ==
 #define HVRC_BASE_MAX_CAPACITOR_CHARGERATE (1 MEGA) //1MW / second max chargerate
 #define HVRC_BASE_MAX_CAPACITOR_CHARGE (100 MEGA) //100MW base maxcharge for the moment
 #define HVRC_BASE_MAX_RAIL_DISCHARGE (20 MEGA) //20MW maximum discharge per rail base for now.
-#define RAIL_ZAP_COEFF 0.1 //Multiplier to how much of the actual applied power is in the zap. Should be small due to us throwing arounds metawatts of energy.
+#define HVRC_MIN_RAIL_DISCHARGE (10000)	//Discharging less than this on a rail counts as rail failure, with the appropriate consequences. HVRC-WIP - integrate.
+#define RAIL_ZAP_COEFF 0.1 //Multiplier to how much of the actual applied power is in the zap. Should be small due to us throwing arounds megawatts of energy.
 #define RAIL_ZAP_RANGE 4 //Base range of zaps emitted by rails.
-#define HVRC_MIN_PEN_POWER (25 MEGA) //25MW to penetrate
 
+// == HVRC Particle defines ==
 #define HVRC_MAX_PARTICLES_PER_TICK 10 //How many particles per tick does the HVRC generate at most when active?
 #define HVRC_PARTICLE_BUILDUP_SPEED 1 //How fast does particles per tick go up per cycle?
 #define HVRC_PARTICLE_BUILDUP_DELAY 5 //Delay between each buildup increase
 #define HVRC_PARTICLE_WINDDOWN_SPEED 2 //How fast does particles per tick go down per cycle?
 #define HVRC_PARTICLE_WINDDOWN_DELAY 5 //Delay between each buildup decrease
 
+// == HVRC status defines ==
 #define HVRC_BROKEN 0
 #define HVRC_NORMAL 1
 #define HVRC_CHANNELLING 2
 
+// == Rail Discharge defines ==
 #define GENTLE_DISCHARGE 1 //Rails properly depowered after losing charge due to firing.
 #define VIOLENT_DISCHARGE 2 //Rails improperly discharged by manually releasing charged state without firing.
 
 #define VIOLENT_DISCHARGE_COEFF 0.1 //How much power relative to the total power available in the capacitors do the rails shock with if improperly discharged? Should be low.
 
+// == HVRC machine repair state defines ==
 //HVRC-WIP: Implement these defs into actual repair code.
 #define HVRC_REPAIR_STAGE_NORMAL 0 //Not broken.
 #define HVRC_REPAIR_STAGE_NEEDS_PLASTEEL 1 //Stage the device ends up in when broken, needs 5 plasteel applied.
@@ -65,6 +75,7 @@ scream at code
 #define HVRC_REPAIR_STAGE_NEEDS_METAL 5 //Next stage, needs metal (casing).
 #define HVRC_REPAIR_STAGE_NEEDS_FINAL_WELD 6 //Final stage, once more welding. When done, calls repair().
 
+// == Rail-state defines ==
 //Rail nonfunctional.
 #define RAILSTATE_NONE 0
 //Rail operating nominally.
@@ -73,6 +84,7 @@ scream at code
 #define RAILSTATE_DIVERGING 2
 //Uh oh
 #define RAILSTATE_MISALIGNED 3
+// ==
 
 /*
 Base Type for things HVRC machinery components may have in common.
@@ -653,7 +665,7 @@ Manually cancelling energizing process or running out of power causes discharges
 			qdel(proto_slug)
 			return FALSE
 		if(RAILSTATE_NOMINAL)
-			var/discharge_prob = 5 + ((CEILING(max(0, applied_charge - 60000000) / 10000000, 1)) * 5) //You are throwing HOW MUCH power at this thing?
+			var/discharge_prob = 5 + ((CEILING((max(0, applied_charge - (15 MEGA)) / (5 MEGA))**1.1, 1))*2) //You are throwing HOW MUCH power at this thing? HVRC-WIP: Explore formula. Needs to stay exponential with power.
 			if(prob(discharge_prob))
 				degrade_rail(applied_charge)
 			return TRUE
@@ -709,6 +721,7 @@ Manually cancelling energizing process or running out of power causes discharges
 		return FALSE
 	passing_slug.stored_power += available_charge
 	passing_slug.damage = initial(passing_slug.damage) + FLOOR(passing_slug.stored_power / HVRC_POWER_UNITS_PER_DAMAGE, 1)
+	passing_slug.armour_penetration = min(FLOOR(passing_slug.stored_power / HVRC_POWER_UNITS_PER_AP, 1), 100)
 	if(CHECK_BITFIELD(obj_flags, EMAGGED))
 		passing_slug.stored_power = FLOOR(passing_slug.stored_power * 0.5, 1)
 		passing_slug.setAngle(-passing_slug.Angle) //:)

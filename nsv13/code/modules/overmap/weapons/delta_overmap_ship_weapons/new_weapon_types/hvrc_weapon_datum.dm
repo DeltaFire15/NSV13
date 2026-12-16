@@ -27,6 +27,7 @@
 	var/slug_speed = HVRC_SPEED_EQUATION(slug_power)
 	var/obj/item/projectile/bullet/hvrc/true_slug = linked_overmap.fire_projectile(proto_slug.true_projectile_type, proto_slug.preserved_target, firing_flags = weapon_firing_flags, ai_aim = FALSE, miss_chance = 0, max_miss_distance = 0, projectile_speed = slug_speed)
 	true_slug.damage = initial(true_slug.damage) + FLOOR(slug_power / HVRC_POWER_UNITS_PER_DAMAGE, 1)
+	true_slug.armour_penetration = min(FLOOR(slug_power / HVRC_POWER_UNITS_PER_AP, 1), 100)
 	if(slug_power > HVRC_MIN_PEN_POWER)
 		true_slug.projectile_piercing = ALL
 		true_slug.dismemberment = 200 //:3 - Also HVRC-WIP: Mirror these things into the relayed projectile - maybe add a new on_relayed() proc.
@@ -97,7 +98,7 @@
 		var/this_burst = min(burst_size, 1) //HVRC-WIP - Support for burst fire with get_ammo() proc, later.
 		if(fire_count == burst_size)
 			firing_weapon.fire(target, this_burst)
-		else //Create illusion of consistent burst. I am keeping this despite the base weapon having 1 for truely evil subtypes.
+		else //Create illusion of consistent burst. I am keeping this despite the base weapon having 1 for truly evil subtypes.
 			addtimer(CALLBACK(firing_weapon, TYPE_PROC_REF(/obj/machinery/hvrc/core, fire), target, this_burst), (burst_fire_delay * (burst_size - fire_count)))
 		fire_count -= this_burst
 		if(fire_count <= 0)
