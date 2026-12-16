@@ -353,7 +353,7 @@
 	DELAY 20
 	SAY Thisss holotape and itsss contentsss are 'classsified' and ssshould only be viewed by the ssship'sss munitionsss and engineering ssstaff.
 	DELAY 80
-	SAY However, I'll be quite honessst I'm pretty sssure they aren't actually watching thessse prior to ssshipping anywaysss ssso have my opinion, 'sss long 'sss thisss heap of metal doesss not explode have a midssshipman in here for all I care.
+	SAY However, I'll be quite honessst, I'm pretty sssure they aren't actually watching thessse prior to ssshipping, ssso have my opinion: 'sss long 'sss thisss heap of metal doesss not explode have a midssshipman in here for all I care.
 	DELAY 100
 	SAY Regardlesss. Letsss get to what thisss isss about. You may have noticed that you have a new piece of heavy ordnance on your vesssel.
 	DELAY 70
@@ -365,7 +365,7 @@
 	DELAY 80
 	SAY At leassst it isss pretty armored though, nothing ssshould be able to break her permanently. Jussst sssome repairsss and ssshe will be back in all her roaring might.
 	DELAY 110
-	SAY Onwardsss, lassstly, they asssked usss to ssstrip part of the sssafeguards and power flow limitersss, which meansss you will have to watch out for the railsss losssing alignment assswell asss posssible violent dissschargesss.
+	SAY Onwardsss, lassstly, they asssked usss to ssstrip part of the sssafeguardsss and power flow limitersss, which meansss you will have to watch out for the railsss losssing alignment assswell asss posssible violent dissschargesss.
 	DELAY 80
 	SAY Might be able to get even more of a blassst out of her when sssetup right, if the risssk of combussstion isss nothing to you.. But that likely won't ssshake any of you given your 'reputation'.
 	DELAY 80
@@ -376,5 +376,39 @@
 	LANGUAGE /datum/language/draconic
 	SAY Glory to the Draconic Empire. Burn bright 'sss the ssstarsss themssselvesss.
 	DELAY 40
-"}
+	"}
 
+/datum/preset_holoimage/engineer/dempire
+	species_type = /datum/species/lizard
+
+/obj/item/disk/holodisk/hvrc_safety_measures
+	name = "High Velocity Railcannon Safety Measures"
+	desc = "A holodisk most likely detailing safety matters related to the HVRC. Probably important!"
+	preset_image_type = /datum/preset_holoimage/engineer/dempire
+	preset_record_text = {"
+	NAME Vebarak-Jiruk
+	DELAY 30
+	SAY Modified Railcannon Sssafety Precautionsss, partially declasssified for Whiterapidsss ussse.
+	DELAY 60
+	SAY Critical: Ensssure grounding of area nearby the sssyssstem at ALL timesss. Internal sssafety measssuresss were partially ssstripped during nanotrasssen modificationsss.
+	DELAY 100
+	SAY Critical: Maintain dissscharge rail alignment to zero divergence. Rail modificationsss may lead to to losss off alignment essspecially at high voltagesss.
+	DELAY 90
+	SAY Critical: Keep clear of the front of the firing apparatusss. Five kilogramsss of titanium-wolfram alloy sssee everything asss a target.
+	DELAY 80
+	SAY Important: Do not manually dissscharge energized accellerator railsss if posssible. Complicationsss may arissse if charge isss dumped without passsing it to a ssslug.
+	DELAY 70
+	SAY Important: Do not let capacitorsss dissscharge to zero while railsss are energized. While manually dissscharging them isss not advisssed, it isss better than the consssequencesss of thisss.
+	DELAY 100
+	SAY Important: Wear insssulated equipment around any weapon apparatusss. You are a better conductor than air.
+	DELAY 60
+	SAY While following thessse inssstructionsss will reduce likelyhood of accidentsss, perform frequent maintenance and remain coordinated with Bridge Crew to avoid missshapsss.
+	DELAY 70
+	SAY Good luck.
+	DELAY 40
+	LANGUAGE /datum/language/draconic
+	SAY If any kin are aboard, pleassse treat thisss marvel better than nanotrasssen'sss \'modification\' team did. Watching them ssstrip critical sssafeguardsss wasss hurtful.
+	DELAY 90
+	SAY In any cassse. May the sssunsss ssshow the path unssshadowed.
+	DELAY 80
+	"}

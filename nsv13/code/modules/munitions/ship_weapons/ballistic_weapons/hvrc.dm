@@ -105,7 +105,7 @@ ALL HVRC-weapon-centric machinery only faces "nosewards" for a ship, aka RIGHT.
     if(current_state == HVRC_CHANNELLING)
         switch_state(HVRC_NORMAL)
     return
-    
+
 ///Overrides parent proc!
 /obj/machinery/hvrc/obj_destruction(damage_flag)
     icon_state = broken_state
@@ -289,7 +289,7 @@ Circuit board indestructible and cannot be printed without admin intervention or
             drain = remaining_use
         var/obj/machinery/hvrc/capacitor/hvrc_capacitor = capacitors[i]
         leftover_use += max(0, (drain - hvrc_capacitor.use_stored_power(drain)))
-    
+
     //Just go in line for any leftover needed use.
     if(leftover_use)
         for(var/obj/machinery/hvrc/capacitor/hvrc_capacitor as anything in capacitors)
@@ -297,7 +297,7 @@ Circuit board indestructible and cannot be printed without admin intervention or
             if(leftover_use <= 0)
                 break
 
-            
+
     return min(total_capacitor_power, amount)
 
 /obj/machinery/hvrc/core/Initialize(mapload)
@@ -371,7 +371,7 @@ Circuit board indestructible and cannot be printed without admin intervention or
         if(istype(hvrc_machine, /obj/machinery/hvrc/rail))
             var/obj/machinery/hvrc/rail/hvrc_rail = hvrc_machine
             hvrc_rail.degrade_rail(min(hvrc_rail.maximum_discharge, FLOOR(available_power * VIOLENT_DISCHARGE_COEFF, 1)), 2)
-    
+
     if(discharge_type == VIOLENT_DISCHARGE)
         for(var/obj/machinery/hvrc/capacitor/hvrc_capacitor in linked_components)
             hvrc_capacitor.stored_charge = 0
@@ -690,7 +690,7 @@ Manually cancelling energizing process or running out of power causes discharges
             else
                 to_chat(user, "<span class='warning>You stopped reconfiguring the rail.</span>")
     multitool_interacting = FALSE
-    
+
 
 /*
 Muzzle of a HVRC.
@@ -720,7 +720,7 @@ Once the slug successfully reaches the z level boarder, it turns into an actual 
 
 //Muzzle is atmos-proof and meant to connect cannon room with space.
 /obj/machinery/hvrc/muzzle/CanAtmosPass(turf/T)
-    return (current_state == HVRC_BROKEN)    
+    return (current_state == HVRC_BROKEN)
 /*
 Capacitor of an HVRC.
 These things take power from the power grid (directly via wire) and store it, which is then expended when energizing rails (over time) and in a big burst when firing (which the rails transfer into energy for the slug)
@@ -789,7 +789,7 @@ Contains various readouts.
 */
 /obj/machinery/computer/hvrc_control
     name = "HVRC Control Console"
-    desc = "This diminutive console controls all operations of its linked Railcannon via a directg link to its core. For the ship's Tactical operator to be able to fire this weapon, firing readiness and rail energization must first be manually triggered here."
+    desc = "This diminutive console controls all operations of its linked Railcannon via a direct link to its core. For the ship's Tactical operator to be able to fire this weapon, firing readiness and rail energization must first be manually triggered here."
     circuit = /obj/item/circuitboard/computer/hvrc_control
     ///The core, and therefore weapon, this control console is linked to
     var/obj/machinery/hvrc/core/linked_hvrc_core
@@ -849,7 +849,7 @@ Contains various readouts.
     to_chat(user, "<span class='notice'>Console ID saved to buffer.</span>")
     tool.buffer = src
     return TRUE
-        
+
 
 /*
 TEMP Location for HVRC Boards
@@ -939,7 +939,7 @@ AI currently cannot use this weapon on their ships. So, don't hand it to them.
         return
     linked_hvrc_cores.Add(to_link)
     to_link.linked_gun = src
-        
+
 
 /*
 HVRC Particle effect(s)

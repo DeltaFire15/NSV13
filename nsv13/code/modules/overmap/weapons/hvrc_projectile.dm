@@ -12,6 +12,18 @@
     max_integrity = 1000 //Brick of metal
     volatility = 0
 
+
+/obj/item/ship_weapon/ammunition/hvrc/ComponentInitialize()
+	. = ..()
+	AddComponent(/datum/component/two_handed, require_twohands=TRUE)
+
+/obj/item/ship_weapon/ammunition/hvrc/can_be_pulled(mob/user)
+	if(has_gravity())
+		to_chat(user,"<span class='warning'>Dragging [src] around with active gravity would be disastrous for the flooring.</span>")
+		return FALSE
+	else
+		return TRUE
+
 /obj/item/projectile/bullet/proto_hvrc
     flag = "bullet"
     icon = 'nsv13/icons/obj/projectiles_nsv.dmi' //TEMP
@@ -79,14 +91,14 @@
             linked_hvrc_core.complete_firing_cycle(src)
             fire_success = TRUE
         qdel(src)
-        
+
 
 /obj/item/projectile/bullet/proto_hvrc/proc/detonate_proto_hvrc(power)
     stored_power *= 0.5
     var/light_radius = CEILING(power / (20 MEGA), 1) + 2
     var/heavy_radius = CEILING(power / (40 MEGA), 1) + 1
     var/devastation_radius = CEILING(power / (80 MEGA), 1)
-    explosion(src, devastation_radius, heavy_radius, light_radius, light_radius, ignorecap = TRUE)    
+    explosion(src, devastation_radius, heavy_radius, light_radius, light_radius, ignorecap = TRUE)
 
 /obj/item/projectile/bullet/hvrc
     flag = "overmap_light"
