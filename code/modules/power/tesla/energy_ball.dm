@@ -245,17 +245,17 @@
 		else if(priority >= 2 && istype(A, /obj/machinery/power/grounding_rod))
 			var/obj/o = A
 			var/dist = get_dist(source, A)
-			if(dist <= zap_range && (dist < closest_dist || !(priority == 2)) && !(o.obj_flags & BEING_SHOCKED))
+			if(dist <= zap_range && (dist < closest_dist || (priority != 2 && !(priority == 3 && (tesla_flags & TESLA_HATES_LIVING)))) && !(o.obj_flags & BEING_SHOCKED)) //NSV13 - support for TESLA_HATES_LIVING
 				closest_atom = A
 				closest_dist = dist
 				priority = 2
 			continue
-		else if(priority <= 2)
+		else if(priority <= 2 && !(tesla_flags & TESLA_HATES_LIVING)) //NSV13 - support for TESLA_HATES_LIVING
 			continue
-		else if(priority >= 3 && isliving(A))
+		else if((priority >= 3 || (tesla_flags & TESLA_HATES_LIVING)) && isliving(A)) //NSV13 - support for TESLA_HATES_LIVING
 			var/mob/living/L = A
 			var/dist = get_dist(source, A)
-			if(dist <= zap_range && (dist < closest_dist || !(priority == 3)) && L.stat != DEAD && !(L.flags_1 & TESLA_IGNORE_1))
+			if(dist <= zap_range && (dist < closest_dist || !(priority <= 3)) && L.stat != DEAD && !(L.flags_1 & TESLA_IGNORE_1)) //NSV13 - support for TESLA_HATES_LIVING
 				closest_atom = A
 				closest_dist = dist
 				priority = 3

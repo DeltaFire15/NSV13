@@ -39,9 +39,6 @@
 			true_slug.flag = "overmap_medium"
 		else
 			true_slug.flag = "overmap_light"
-	if(slug_power > HVRC_MIN_POWER_HEAVY_DAMAGE)
-		linked_overmap.shake_everyone(0.25) //Feedback you have a GOOD slug.
-	//HVRC-WIP - Play actual firing sound here
 
 
 //Override - Nonstandard weapon list content type.
@@ -72,8 +69,6 @@
 	physical_weapon.linked_overmap_ship_weapon = null
 	if(delete_if_last_weapon_removed && !bypass_delete_on_last_weapon && !length(weapons["all"]))
 		unlink_and_delete_weapon() //I could just call qdel but this is cleaner to read.
-
-//HVRC-WIP: Also needs to handle being marked loaded and unloaded - add proc for this, if core working & has a slug -> ready.
 
 //Override - nonstandard weapon type. Doesn't do ammo filter support.
 /datum/overmap_ship_weapon/hvrc/can_fire_physical(atom/target, list/inplace_report)

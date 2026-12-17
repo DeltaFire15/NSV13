@@ -1,0 +1,51 @@
+//This file exists to #undef several HVRC-exclusive defines, since they are used across multiple HVRC files.
+
+
+
+// == Rail and Capacity Cap undefines ==
+#undef HVRC_BASE_MAX_CAPACITOR_CHARGERATE
+#undef HVRC_BASE_MAX_CAPACITOR_CHARGE
+#undef HVRC_BASE_MAX_RAIL_DISCHARGE
+#undef HVRC_ACTIVE_RAIL_POWER_LEAK
+#undef HVRC_ACTIVE_RAIL_POWER_LEAK_EXPONENT
+#undef HVRC_ACTIVE_RAIL_ZAP_CHANCE
+#undef HVRC_MIN_RAIL_DISCHARGE
+#undef RAIL_ZAP_COEFF
+#undef RAIL_ZAP_RANGE
+
+// == HVRC Particle undefines ==
+#undef HVRC_MAX_PARTICLES_PER_TICK
+#undef HVRC_PARTICLE_BUILDUP_SPEED
+#undef HVRC_PARTICLE_BUILDUP_DELAY
+#undef HVRC_PARTICLE_WINDDOWN_SPEED
+#undef HVRC_PARTICLE_WINDDOWN_DELAY
+
+// == HVRC status undefines ==
+#undef HVRC_BROKEN
+#undef HVRC_NORMAL
+#undef HVRC_CHANNELLING
+
+// == HVRC defense defines ==
+#undef HVRC_MUZZLE_BLAST_ARMOR
+
+// == Rail Discharge undefines ==
+#undef GENTLE_DISCHARGE
+#undef VIOLENT_DISCHARGE
+
+#undef VIOLENT_DISCHARGE_COEFF
+
+// == HVRC machine repair state undefines ==
+#undef HVRC_REPAIR_STAGE_NORMAL
+#undef HVRC_REPAIR_STAGE_NEEDS_PLASTEEL
+#undef HVRC_REPAIR_STAGE_NEEDS_WRENCH
+#undef HVRC_REPAIR_STAGE_NEEDS_WELD
+#undef HVRC_REPAIR_STAGE_NEEDS_WIRE
+#undef HVRC_REPAIR_STAGE_NEEDS_METAL
+#undef HVRC_REPAIR_STAGE_NEEDS_FINAL_WELD
+
+// == Rail-state undefines ==
+#undef RAILSTATE_NONE
+#undef RAILSTATE_NOMINAL
+#undef RAILSTATE_DIVERGING
+#undef RAILSTATE_MISALIGNED
+// ==
