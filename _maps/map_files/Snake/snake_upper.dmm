@@ -1114,16 +1114,6 @@
 /obj/structure/disposalpipe/trunk/multiz/down,
 /turf/open/floor/plating,
 /area/maintenance/central)
-"gE" = (
-/obj/effect/turf_decal/tile/ship/orange{
-	dir = 8
-	},
-/obj/effect/turf_decal/tile/ship/orange{
-	dir = 1
-	},
-/obj/structure/hull_plate,
-/turf/open/floor/engine/airless,
-/area/space/nearstation)
 "gF" = (
 /obj/machinery/light{
 	dir = 8
@@ -7537,11 +7527,6 @@
 /obj/effect/landmark/trader_drop_point,
 /turf/open/floor/plasteel,
 /area/quartermaster/storage)
-"Rz" = (
-/obj/machinery/ship_weapon/deck_turret/east,
-/obj/structure/hull_plate,
-/turf/open/floor/engine/airless,
-/area/space/nearstation)
 "RB" = (
 /obj/structure/hull_plate/end{
 	dir = 5
@@ -61702,7 +61687,7 @@ vO
 vO
 oO
 vO
-Rz
+vO
 vO
 vO
 vO
@@ -61959,7 +61944,7 @@ vO
 vO
 oO
 vO
-gE
+vO
 vO
 vO
 vO

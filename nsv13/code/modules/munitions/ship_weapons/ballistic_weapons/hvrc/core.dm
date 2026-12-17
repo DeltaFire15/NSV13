@@ -405,6 +405,9 @@ Circuit board indestructible and cannot be printed without admin intervention or
 	if(hvrc_buffer.linked_core)
 		to_chat(user, "<span class='warning'>Buffered machine is already linked to a core.</span>")
 		return
+	if(get_dist(src, hvrc_buffer) > HVRC_MAX_CAPACITOR_CORE_DIST)
+		to_chat(user, "span class='warning'Capacitor too far from core! Maximum: [HVRC_MAX_CAPACITOR_CORE_DIST].")
+		return
 	hvrc_buffer.linked_core = src
 	linked_components += hvrc_buffer
 	hvrc_buffer.on_link()
