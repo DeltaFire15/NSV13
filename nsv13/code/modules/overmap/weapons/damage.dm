@@ -48,7 +48,9 @@ Bullet reactions
 	P.spec_overmap_hit(src)
 	if(P.projectile_relaying_allowed)
 		var/relayed_type = P.relay_projectile_type ? P.relay_projectile_type : P.type
-		relay_damage(relayed_type, P.Angle)
+		var/real_relayed_projectile = relay_damage(relayed_type, P.Angle)
+		if(real_relayed_projectile)
+			P.on_relayed(real_relayed_projectile) //Let the original projectile do things with the relayed one.
 	if(!use_armour_quadrants)
 		return ..()
 	else
@@ -94,6 +96,7 @@ Bullet reactions
 	spawn()
 		proj.fire(targeting_angle)
 		proj.set_pixel_speed(4)
+	return proj
 
 /obj/structure/overmap/small_craft/relay_damage(proj_type)
 	return

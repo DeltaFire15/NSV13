@@ -3,6 +3,10 @@
 /obj/item/projectile/proc/spec_overmap_hit(obj/structure/overmap/target)
 	return
 
+///Called after a relayed projectile is created by an impact of this projectile, passing the relayed one. Use if you want preserve non-initial gimmicks.
+/obj/item/projectile/proc/on_relayed(obj/item/projectile/relayed_projectile)
+	return
+
 /obj/item/projectile/bullet/proc/stop_homing()
 	homing = FALSE
 
